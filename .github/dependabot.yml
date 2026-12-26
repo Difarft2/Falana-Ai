@@ -1,0 +1,23 @@
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /apps/core
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: pip
+    directory: /apps/ai-runtime
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: npm
+    directory: /apps/dashboard
+    schedule:
+      interval: weekly
+    # Nuxt dependencies are managed with pnpm; Dependabot uses npm ecosystem
+    # support to inspect package.json and the pnpm lockfile.
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

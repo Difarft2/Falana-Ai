@@ -1,0 +1,46 @@
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+logs/
+
+# Go build artifacts
+*.exe
+*.test
+*.out
+*.bin
+/apps/core/fala
+/apps/core/fala-core
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Dashboard dependencies and generated output
+apps/dashboard/node_modules/
+apps/dashboard/.nuxt/
+apps/dashboard/.output/
+apps/dashboard/dist/
+
+# General build output
+dist/
+build/
+coverage/
+
+# Local/private personality specification
+docs/PERSONALITY_SPEC.md
+!docs/PERSONALITY_SPEC.example.md
+
+# Editors and operating systems
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
