@@ -1,0 +1,19 @@
+{
+  "name": "falana-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Falana AI (FALA) local monorepo workspace.",
+  "packageManager": "pnpm@12.28.0",
+  "engines": {
+    "node": ">=22 <23",
+    "pnpm": ">=12"
+  },
+  "scripts": {
+    "dev:dashboard": "pnpm --dir apps/dashboard dev",
+    "build:dashboard": "pnpm --dir apps/dashboard build",
+    "preview:dashboard": "pnpm --dir apps/dashboard preview",
+    "typecheck:dashboard": "pnpm --dir apps/dashboard type-check",
+    "lint:dashboard": "pnpm --dir apps/dashboard lint",
+    "format:dashboard": "pnpm --dir apps/dashboard format"
+  }
+}
