@@ -1,0 +1,3 @@
+-- Initial FALA database baseline.
+-- No domain tables are defined yet. Future schema changes must use new
+-- numbered migration files (up and down) instead of editing this file.

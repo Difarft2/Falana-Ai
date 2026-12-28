@@ -1,14 +1,17 @@
 # FALA Documentation
 
-This directory contains the reviewed architecture, technical decisions, operational guidance, and project specifications for Falana AI.
+This directory contains the reviewed architecture, technical decisions, operational
+guidance, and project specifications for Falana AI. Keep public documentation free of
+credentials, personal data, and private local notes.
 
-Keep public documentation free of credentials, personal data, and private local notes. Do not add or publish a personality specification unless its contents have been explicitly reviewed and approved for public release.
+## Available documents
 
-Suggested documentation areas (create files only when their content is ready):
+- [Architecture overview](architecture/overview.md)
+- [Core module boundaries](architecture/core-modules.md)
+- [ADR 0001 — Modular monolith and local foundation](decisions/0001-modular-monolith-and-local-foundation.md)
+- [ADR 0002 — Dashboard template integration](decisions/0002-dashboard-template-integration.md)
+- [Development setup](development/setup.md)
+- [Dashboard template inventory](development/dashboard.md)
+- [Security baseline](security/security-baseline.md)
 
-- Architecture and component boundaries
-- API and integration contracts
-- Data model and migrations
-- Security and privacy design
-- Deployment and operations
-- Development and release workflow
+Sections such as `docs/PERSONALITY_SPEC.md` are local-only and must not be committed.

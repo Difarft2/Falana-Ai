@@ -14,6 +14,7 @@ logs/
 *.bin
 /apps/core/fala
 /apps/core/fala-core
+/apps/core/fala-migrate
 
 # Python
 __pycache__/
@@ -23,17 +24,22 @@ venv/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+*.egg-info/
 
-# Dashboard dependencies and generated output
-apps/dashboard/node_modules/
-apps/dashboard/.nuxt/
-apps/dashboard/.output/
-apps/dashboard/dist/
-
-# General build output
+# JavaScript/TypeScript dependencies and generated output
+node_modules/
+.pnpm-store/
 dist/
 build/
 coverage/
+*.tsbuildinfo
+apps/dashboard/.vite/
+apps/dashboard/dist/
+apps/dashboard/.output/
+
+# Go/Python tool caches if created locally
+.tmp/
+.cache/
 
 # Local/private personality specification
 docs/PERSONALITY_SPEC.md
