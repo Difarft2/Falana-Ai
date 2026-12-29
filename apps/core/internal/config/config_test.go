@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"os"
 	"testing"
+	"time"
 )
 
 func unsetEnv(t *testing.T, key string) {
@@ -42,6 +43,23 @@ func TestLoadDefaults(t *testing.T) {
 	}
 	if cfg.DatabaseURL != "" {
 		t.Fatalf("DatabaseURL = %q, want empty", cfg.DatabaseURL)
+	}
+}
+
+func TestLoadTaskExecutionTimeout(t *testing.T) {
+	unsetEnv(t, "FALA_TASK_TIMEOUT_SECONDS")
+	cfg, err := Load()
+	if err != nil || cfg.TaskExecutionTimeout != 45*time.Second {
+		t.Fatalf("default task timeout: cfg=%+v err=%v", cfg, err)
+	}
+	t.Setenv("FALA_TASK_TIMEOUT_SECONDS", "90")
+	cfg, err = Load()
+	if err != nil || cfg.TaskExecutionTimeout != 90*time.Second {
+		t.Fatalf("configured task timeout: cfg=%+v err=%v", cfg, err)
+	}
+	t.Setenv("FALA_TASK_TIMEOUT_SECONDS", "0")
+	if _, err := Load(); err == nil {
+		t.Fatal("expected invalid task timeout to fail validation")
 	}
 }
 
