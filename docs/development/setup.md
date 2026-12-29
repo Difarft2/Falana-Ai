@@ -1,45 +1,32 @@
-# Local Development Setup
+# Panduan Pengembangan Lokal
 
-## Prerequisites (verified local environment)
+## Prasyarat
 
-| Tool | Version used |
+Versi yang pernah digunakan pada lingkungan pengembangan:
+
+| Perangkat | Versi |
 |---|---|
 | Go | 1.27.5 |
 | Python | 3.14.10 |
 | Node.js | 22.24.0 |
 | pnpm | 12.28.0 |
 | uv | 0.13.15 |
-| PostgreSQL | 18.7 (native service, accepting connections on port 5432) |
-| Docker | 29.10.2 (not required by this foundation) |
+| PostgreSQL | 18.7 (layanan native) |
+| Docker | 29.10.2 (tidak diperlukan oleh fondasi ini) |
 
-Do not use npm or yarn to install JavaScript dependencies. Use pnpm for all JS/TS work.
+Jangan gunakan npm atau yarn untuk memasang dependensi JavaScript. Gunakan pnpm.
 
-## PostgreSQL setup
+## PostgreSQL
 
-The repository does not install PostgreSQL, initialize a cluster, or modify PostgreSQL
-configuration. It also does not assume that a FALA role or database already exists. The
-native PostgreSQL 18.7 service is expected to be running locally on port 5432.
+Repositori tidak memasang PostgreSQL, menginisialisasi klaster, atau mengubah konfigurasi PostgreSQL. Repositori juga tidak mengasumsikan bahwa role atau basis data FALA sudah tersedia. PostgreSQL native diharapkan berjalan lokal pada port 5432.
 
-### Verification status
+### Status pemeriksaan lingkungan sebelumnya
 
-On 2026-12-29 the native service was active and accepting connections
-(`/run/postgresql:5432`). From the unprivileged local shell, role/database state could not
-be queried:
+Pada 29 Desember 2026, layanan native terdeteksi aktif dan menerima koneksi. Namun, sesi shell saat pemeriksaan tidak memiliki hak/kredensial yang cukup untuk memeriksa role dan basis data. Hal ini tidak membuktikan apakah role atau basis data FALA sudah ada.
 
-- `sudo -n -u postgres psql` reported that a password is required.
-- A local peer connection as OS user `difarft` failed with
-  `FATAL: role "difarft" does not exist`.
-- A TCP connection as `postgres` failed with `fe_sendauth: no password supplied`.
+### Periksa role dan basis data
 
-These results only show that the current session lacked PostgreSQL credentials; they do
-not establish whether the FALA role or database exists. Verify them explicitly from a
-shell with PostgreSQL administrator access (for example an interactive
-`sudo -u postgres psql`).
-
-### Verify existing role and database
-
-Run as a PostgreSQL administrator. Do not create or modify anything until you have checked
-the current state:
+Jalankan sebagai administrator PostgreSQL. Periksa keadaan saat ini sebelum membuat atau mengubah objek apa pun:
 
 ```sql
 SELECT rolname, rolsuper, rolcanlogin
@@ -51,11 +38,9 @@ FROM pg_database
 WHERE datname = 'fala';
 ```
 
-### Create the role and database if missing
+### Buat jika memang belum tersedia
 
-Use a dedicated non-superuser application role. Do not use the `postgres` superuser for the
-application connection. Set the password interactively with `\password`; do not put a real
-password in SQL, documentation, or shell history:
+Gunakan role aplikasi khusus non-superuser. Jangan gunakan superuser `postgres` untuk koneksi aplikasi sehari-hari. Atur kata sandi secara interaktif dengan `\password`; jangan menulis kata sandi asli di SQL, dokumentasi, atau riwayat shell.
 
 ```sql
 CREATE ROLE fala_app NOSUPERUSER NOCREATEDB NOCREATEROLE LOGIN;
@@ -63,23 +48,18 @@ CREATE ROLE fala_app NOSUPERUSER NOCREATEDB NOCREATEROLE LOGIN;
 CREATE DATABASE fala OWNER fala_app;
 ```
 
-If the role/database already exist, inspect their attributes and owner and leave them in
-place unless a change is explicitly needed. Never drop or recreate existing objects.
-The role/database names `fala_app` and `fala` are documented placeholders; use the actual
-approved local names if different.
+Jika role/basis data sudah ada, periksa atribut dan pemiliknya lalu biarkan tetap ada kecuali perubahan memang diperlukan. Jangan pernah menghapus atau membuat ulang objek yang sudah ada. Nama `fala_app` dan `fala` hanyalah contoh; gunakan nama lokal yang telah disetujui jika berbeda.
 
-### Local environment for the Core
+## Konfigurasi lingkungan Go Core
 
-The Go core reads **only process environment variables**; it does **not** load `.env`
-automatically. The `.env` file is a convenient ignored local reference:
+Go Core hanya membaca variabel lingkungan proses dan **tidak memuat berkas `.env` secara otomatis**. Buat berkas lokal dari templat:
 
 ```bash
 cd apps/core
 cp .env.example .env
-# Edit .env locally and set FALA_DATABASE_URL using the verified local role/database.
 ```
 
-Load it into the shell before running any core command:
+Edit `.env` secara lokal, lalu muat variabelnya sebelum menjalankan Core atau migrasi:
 
 ```bash
 set -a
@@ -87,44 +67,37 @@ set -a
 set +a
 ```
 
-`set -a` exports every variable assigned by sourcing the file. Plain `KEY=value` values work
-in this form; quote values containing spaces or shell-special characters. Alternatively,
-export variables directly in your shell instead of using a `.env` file. Percent-encode
-password characters that are special inside a URL (for example `@` as `%40`). Never commit
-the real `.env` or print credentials in logs or documentation.
+Alternatifnya, ekspor variabel secara langsung. Karakter khusus dalam kata sandi URL harus di-URL-encode (misalnya `@` menjadi `%40`). Jangan commit berkas `.env` asli dan jangan mencetak kredensial ke log.
 
-Check migrations and the HTTP service:
+Jalankan migrasi dan Core:
 
 ```bash
 cd apps/core
-set -a && . ./.env && set +a
 go run ./cmd/fala-migrate
 go run ./cmd/fala-core
 curl http://127.0.0.1:8080/healthz
 curl http://127.0.0.1:8080/readyz
 ```
 
-Readiness states:
-
-- `FALA_DATABASE_URL` unset: `/readyz` returns `503` with `database: "not_configured"`.
-- `FALA_DATABASE_URL` set but database unreachable: core still starts and `/readyz` returns
-  `503` with `database: "unavailable"`.
-- Database reachable: `/readyz` returns `200` with `database: "ok"`.
-- `/healthz` is liveness only and returns `200` independently of PostgreSQL.
+Arti status endpoint:
+- `/healthz` adalah liveness dan mengembalikan `200` tanpa bergantung pada PostgreSQL.
+- Jika `FALA_DATABASE_URL` tidak diatur, `/readyz` mengembalikan `503` dengan status basis data belum dikonfigurasi.
+- Jika URL diatur tetapi basis data tidak dapat dijangkau, Core tetap dapat berjalan dan `/readyz` mengembalikan `503`.
+- Jika basis data dapat dijangkau, `/readyz` mengembalikan `200`. Ini belum membuktikan seluruh migrasi sudah diterapkan.
 
 ## Dashboard
 
-The dashboard is a pnpm workspace member. Install and run from the repository root:
+Dashboard merupakan anggota pnpm workspace. Pasang dependensi dan jalankan dari akar repositori:
 
 ```bash
 pnpm install
-pnpm dev:dashboard       # or: pnpm --dir apps/dashboard dev
-pnpm build:dashboard     # type-check + production build
+pnpm dev:dashboard
+pnpm build:dashboard
 pnpm typecheck:dashboard
 pnpm lint:dashboard
 ```
 
-It can also be operated from its own directory once workspace dependencies are installed:
+Dashboard juga dapat dijalankan dari direktori sendiri setelah dependensi workspace terpasang:
 
 ```bash
 cd apps/dashboard
@@ -132,15 +105,11 @@ pnpm dev
 pnpm build
 ```
 
-The `lint` script runs ESLint in check-only mode (without `--fix`); use `pnpm --dir
-apps/dashboard exec eslint . --fix` when you explicitly want automatic fixes.
+Skrip lint hanya memeriksa (tanpa `--fix`). Jalankan ESLint dengan `--fix` hanya jika memang ingin menerapkan perbaikan otomatis.
 
-The dashboard API client uses same-origin `/api/v1`; during development Vite proxies `/api`
-to `http://127.0.0.1:8080`. No frontend environment variables or `.env.example` are required.
-Start the AI runtime and core first, then open the dashboard; the first visit redirects to
-`/setup` to create the owner PIN.
+Klien API Dashboard menggunakan `/api/v1` pada origin yang sama. Saat pengembangan, Vite meneruskan `/api` ke `http://127.0.0.1:8080`. Tidak diperlukan variabel lingkungan frontend. Jalankan Runtime dan Core terlebih dahulu, kemudian buka Dashboard. Kunjungan pertama akan diarahkan ke `/setup` untuk membuat PIN pemilik.
 
-## Core
+## Go Core
 
 ```bash
 cd apps/core
@@ -150,30 +119,25 @@ go build ./...
 go run ./cmd/fala-core
 ```
 
-Configuration is read from process environment variables (see `apps/core/.env.example`):
+Konfigurasi dibaca dari lingkungan proses (lihat `apps/core/.env.example`):
 
 - `FALA_ENV` (default `local`)
 - `FALA_HTTP_ADDR` (default `127.0.0.1:8080`)
 - `FALA_LOG_LEVEL` (default `info`)
-- `FALA_DATABASE_URL` (optional; when absent the core uses in-memory repositories for local
-  development and `/readyz` reports database not configured)
+- `FALA_DATABASE_URL` (opsional; tanpa nilai ini Core memakai repository memori untuk pengembangan lokal dan readiness menyatakan basis data belum dikonfigurasi)
 - `FALA_AI_RUNTIME_URL` (default `http://127.0.0.1:8001`)
-- `FALA_INTERNAL_SERVICE_TOKEN` (shared internal token; fail-closed when empty)
-- `FALA_COOKIE_SECURE` (default `false`; set `true` behind HTTPS)
+- `FALA_INTERNAL_SERVICE_TOKEN` (token internal bersama; permintaan ditolak jika kosong)
+- `FALA_COOKIE_SECURE` (default lokal `false`; atur `true` di belakang HTTPS)
 - `FALA_TASK_WORKER_ENABLED` (default `true`)
-- `FALA_TASK_TIMEOUT_SECONDS` (default `45`, range 1–600; bounds each background handler execution)
+- `FALA_TASK_TIMEOUT_SECONDS` (default `45`, rentang 1–600 detik; pastikan wiring service menerapkan nilai ini)
 
-Reminder: load `apps/core/.env` into the environment with `set -a; . ./.env; set +a`, or
-export the variables directly. The core does not parse `.env` itself.
-
-Migrations use embedded SQL files and require `FALA_DATABASE_URL` in the process
-environment:
+Migrasi memerlukan `FALA_DATABASE_URL` di lingkungan proses:
 
 ```bash
 go run ./cmd/fala-migrate
 ```
 
-## AI Runtime
+## Python AI Runtime
 
 ```bash
 cd apps/ai-runtime
@@ -183,91 +147,67 @@ uv run ruff check .
 uv run fala-ai-runtime
 ```
 
-The project uses a project-local `.venv` with Python 3.14, locked in `uv.lock`. Settings
-come from `FALA_AI_RUNTIME_*` environment variables and, when the runtime is started from
-`apps/ai-runtime`, an ignored local `.env` loaded by `pydantic-settings` (see
-`.env.example`). Process environment variables take precedence over `.env`. The runtime
-exposes public `GET /healthz` on `127.0.0.1:8001`; `/v1/*` and `/internal/*` require
-`X-Internal-Service-Token` matching `FALA_INTERNAL_SERVICE_TOKEN` (fail-closed when empty).
-Docs UI (`/docs`, `/openapi.json`) is disabled unless `FALA_AI_RUNTIME_DOCS_ENABLED=true`.
+Proyek memakai virtual environment lokal dengan Python 3.14 dan lockfile `uv.lock`. Pengaturan dibaca dari variabel `FALA_AI_RUNTIME_*` dan, jika Runtime dijalankan dari `apps/ai-runtime`, berkas `.env` lokal yang dimuat `pydantic-settings`. Variabel proses memiliki prioritas lebih tinggi.
 
-Additional runtime settings:
+Runtime menyediakan `GET /healthz` pada `127.0.0.1:8001`. Endpoint `/v1/*` dan `/internal/*` memerlukan `X-Internal-Service-Token` yang cocok dengan `FALA_INTERNAL_SERVICE_TOKEN`; permintaan ditolak jika token kosong. UI dokumentasi dinonaktifkan kecuali `FALA_AI_RUNTIME_DOCS_ENABLED=true`.
 
-- `FALA_AI_RUNTIME_PROVIDER_TIMEOUT_SECONDS` (default `30`, range >0–120)
-- `FALA_AI_RUNTIME_PROVIDER_MAX_ATTEMPTS` (default `2`, range 1–4)
-- `FALA_AI_RUNTIME_PROVIDER_RETRY_BACKOFF_SECONDS` (default `0.05`)
-- `FALA_AI_RUNTIME_PROVIDER_MAX_RETRY_AFTER_SECONDS` (default `30`, range 0–300)
-- `FALA_AI_RUNTIME_MAX_HISTORY_MESSAGES` (default `40`, range 1–200)
+Pengaturan tambahan antara lain:
+- `FALA_AI_RUNTIME_PROVIDER_TIMEOUT_SECONDS` (default 30; maksimum 120)
+- `FALA_AI_RUNTIME_PROVIDER_MAX_ATTEMPTS` (default 2; rentang 1–4)
+- `FALA_AI_RUNTIME_PROVIDER_RETRY_BACKOFF_SECONDS` (default 0.05)
+- `FALA_AI_RUNTIME_PROVIDER_MAX_RETRY_AFTER_SECONDS` (default 30; rentang 0–300)
+- `FALA_AI_RUNTIME_MAX_HISTORY_MESSAGES` (default 40; rentang 1–200)
 
-Provider API key environment variables must follow `FALA_PROVIDER_[A-Z0-9_]+` (prefix
-`FALA_PROVIDER_`, uppercase letters/digits/underscores, 1–48 chars after the prefix).
+Nama variabel kunci API penyedia harus memakai awalan `FALA_PROVIDER_` dan huruf kapital, angka, atau garis bawah setelah awalan tersebut. Kebijakan penyedia dikirim oleh Core sebagai metadata non-rahasia. Runtime mengambil kunci dari variabel lingkungan yang dirujuk; jangan menyimpan kunci API literal di JSON provider, payload permintaan, atau repositori.
 
-Provider policy defaults to the deterministic local `echo` provider when
-`FALA_AI_RUNTIME_PROVIDERS` is empty. When the core has provider policies configured, each
-chat request sends that non-secret policy to the runtime, which builds the request routing
-registry from it and resolves any API key from the named environment variable. For
-OpenAI-compatible endpoints, use `api_key_env` naming an environment variable that holds the
-secret; never store literal API keys in the core, request payload, or repository.
+Provider default adalah `echo` jika `FALA_AI_RUNTIME_PROVIDERS` kosong. Jika Core memiliki kebijakan penyedia, kebijakan non-rahasia tersebut dikirim pada setiap permintaan chat dan digunakan untuk membangun registry routing Runtime.
 
-Optional live OpenAI-compatible smoke test (skips unless explicitly configured; never put
-the key in provider JSON or logs):
+Smoke test langsung OpenAI-compatible bersifat opsional dan dilewati jika konfigurasi tidak tersedia:
 
 ```bash
 cd apps/ai-runtime
 FALA_LIVE_PROVIDER_BASE_URL='https://provider.example/v1' \
-FALA_LIVE_PROVIDER_MODEL='your-model' \
-FALA_PROVIDER_LIVE_KEY='<operator-provided-key>' \
+FALA_LIVE_PROVIDER_MODEL='nama-model' \
+FALA_PROVIDER_LIVE_KEY='<kunci-dari-operator>' \
 uv run pytest tests/test_live_smoke.py -v
 ```
 
-For the end-to-end flow, start the runtime and core with the same
-`FALA_INTERNAL_SERVICE_TOKEN`, then run the tagged E2E test:
+Untuk E2E, jalankan Runtime dan Core dengan nilai `FALA_INTERNAL_SERVICE_TOKEN` yang sama, lalu:
 
 ```bash
 cd apps/core
 go test -tags=e2e ./internal/app -run TestE2EPhase8FlowWithRealRuntime -v
 ```
 
-## PostgreSQL integration harness
+## Harness integrasi PostgreSQL
 
-The Go integration tests under `apps/core/internal/integration` are opt-in and require the
-`integration` build tag plus `FALA_TEST_DATABASE_URL` pointing at a development/testing
-database. Each test creates a unique `fala_it_*` schema, applies embedded migrations inside
-that schema via `database.MigrateSchema`, and drops only its own schema on cleanup. It does
-not use or modify PostgreSQL server configuration or existing schemas.
+Pengujian Go di `apps/core/internal/integration` bersifat opt-in dan memerlukan build tag `integration` serta `FALA_TEST_DATABASE_URL` yang menunjuk ke basis data pengembangan/pengujian. Setiap pengujian membuat skema `fala_it_*` yang unik, menerapkan migrasi di skema itu, lalu hanya menghapus skemanya sendiri.
 
 ```bash
 cd apps/core
-FALA_TEST_DATABASE_URL='postgres://fala_app:<password>@127.0.0.1:5432/fala_test?sslmode=disable' \
+FALA_TEST_DATABASE_URL='postgres://fala_app:<kata-sandi>@127.0.0.1:5432/fala_test?sslmode=disable' \
 go test -tags=integration ./internal/integration -v
 ```
 
-If `FALA_TEST_DATABASE_URL` is unset, the tests skip cleanly. Run live migration checks
-separately with `FALA_DATABASE_URL` and `go run ./cmd/fala-migrate`.
+Jika `FALA_TEST_DATABASE_URL` tidak diatur, pengujian akan dilewati. Jangan jalankan harness ini terhadap basis data produksi.
 
-## Validation summary
+## Ringkasan validasi
 
 ```bash
-# Root workspace
+# Dashboard
 pnpm install --frozen-lockfile
 pnpm --dir apps/dashboard type-check
 pnpm --dir apps/dashboard lint
 pnpm --dir apps/dashboard build
 
-# Go core
+# Go Core
 cd apps/core && gofmt -l . && go vet ./... && go test ./... && go build ./...
-cd apps/core && go vet -tags=integration ./internal/integration
-# with an isolated test DB:
-# FALA_TEST_DATABASE_URL=... go test -tags=integration ./internal/integration -v
 
-# Python AI runtime
+# Python Runtime
 cd apps/ai-runtime && uv run pytest && uv run ruff check . && uv lock --check
 ```
 
-## Troubleshooting notes
+## Catatan pemecahan masalah
 
-- `pnpm install` requires approved build scripts for `esbuild`; this is recorded in
-  `pnpm-workspace.yaml` as `allowBuilds: esbuild: true`.
-- The Python test run emits a Starlette deprecation warning about `httpx` vs `httpx2` in
-  the current FastAPI test client dependency chain; tests pass and no runtime behavior is
-  affected. Revisit when upstream stabilizes `httpx2` support.
+- `pnpm install` memerlukan izin skrip build `esbuild`; pengaturan ini tercatat di `pnpm-workspace.yaml`.
+- Rangkaian tes Python dapat menampilkan peringatan deprecation dari Starlette terkait `httpx` dan `httpx2`. Tinjau kembali saat dukungan upstream stabil.
