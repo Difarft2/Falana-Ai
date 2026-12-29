@@ -1,110 +1,87 @@
-# Stage 4 — Domain and Data Architecture
+# Tahap 4 — Arsitektur Domain dan Data
 
-**Status:** Domain architecture reference. The logical model below separates current
-implemented persistence from conceptual entities that may be introduced later. It is not
-a database migration specification.
+**Status:** Referensi arsitektur domain. Model logis di bawah membedakan persistensi yang sudah diterapkan dari entitas konseptual yang mungkin diperkenalkan nanti. Dokumen ini bukan spesifikasi migrasi basis data.
 
-## 1. Ownership principles
+## 1. Prinsip kepemilikan
 
-- PostgreSQL is the durable store for FALA.
-- Only the Go Core owns database connections, migrations, transactions, and repositories.
-- Python Runtime may return inference results and memory candidates, but cannot persist
-  domain state.
-- Dashboard and future platform adapters use Core APIs; they do not access tables.
-- Domain modules own their records and repository interfaces. Cross-domain workflows are
-  coordinated by Core application services.
+- PostgreSQL merupakan penyimpanan persisten FALA.
+- Hanya Go Core yang memiliki koneksi basis data, migrasi, transaksi, dan repository.
+- Python Runtime boleh mengembalikan hasil inferensi dan kandidat memori, tetapi tidak boleh menyimpan state domain.
+- Dashboard dan adapter platform mendatang menggunakan API Core; keduanya tidak mengakses tabel secara langsung.
+- Modul domain memiliki catatan dan antarmuka repository masing-masing. Alur lintas domain dikoordinasikan oleh layanan aplikasi Core.
 
-## 2. Domain boundaries
+## 2. Batas domain
 
-| Domain | Responsibility | Logical records |
+| Domain | Tanggung jawab | Catatan logis |
 |---|---|---|
-| Owner & Auth | Single-owner identity, PIN lifecycle, sessions, lockout | owner profile, owner credentials, auth sessions, auth events |
-| Conversation | Dialogue threads and ordered messages | conversations, messages, attachments |
-| AI Orchestration | Provider policy, routing, execution tracking | providers, models, AI tasks, execution attempts |
-| Permanent Memory | Durable facts/preferences, provenance, scope, revisions | memories, memory sources, relations, revisions |
-| Personality | Fixed identity and controlled adaptive profiles | personality profiles, versions |
-| Companion Behavior | Permissions, behavior modes, proactive triggers/deliveries | behavior profiles, rules, versions, triggers, events, deliveries |
-| Background Tasks | Registered task execution and lifecycle | background tasks, task events |
-| Audit & Settings | Security/audit trail and owner-controlled settings | audit events, system settings |
+| Pemilik dan autentikasi | Identitas pemilik tunggal, siklus PIN, sesi, penguncian | profil pemilik, kredensial pemilik, sesi autentikasi, peristiwa autentikasi |
+| Percakapan | Rangkaian dialog dan pesan berurutan | percakapan, pesan, lampiran |
+| Orkestrasi AI | Kebijakan penyedia, routing, pelacakan eksekusi | penyedia, model, tugas AI, percobaan eksekusi |
+| Memori permanen | Fakta/preferensi jangka panjang, provenance, scope, revisi | memori, sumber memori, relasi, revisi |
+| Kepribadian | Identitas tetap dan profil adaptif terkendali | profil kepribadian, versi |
+| Perilaku companion | Izin, mode perilaku, pemicu/pengiriman proaktif | profil perilaku, aturan, versi, pemicu, peristiwa, pengiriman |
+| Tugas latar belakang | Eksekusi tugas terdaftar dan siklus hidup | tugas latar belakang, peristiwa tugas |
+| Audit dan pengaturan | Jejak keamanan/audit dan pengaturan pemilik | peristiwa audit, pengaturan sistem |
 
-The table names are conceptual labels. Use the actual migration files and repository code to
-determine which physical tables exist in a given revision.
+Nama tabel pada tabel ini adalah label konseptual. Gunakan berkas migrasi dan kode repository aktual untuk mengetahui tabel fisik yang benar-benar tersedia pada revisi tertentu.
 
-## 3. Core entities and relationships
+## 3. Entitas inti dan relasi
 
-### Owner and authentication
+### Pemilik dan autentikasi
 
-- One owner profile represents the installation owner.
-- Owner credentials are separate from the profile so authentication material can be
-  rotated without rewriting identity data.
-- Sessions represent authenticated owner access and have explicit expiry/revocation
-  semantics.
-- Authentication events record security-relevant outcomes such as lockout and session
-  lifecycle.
+- Satu profil pemilik mewakili pemilik instalasi.
+- Kredensial pemilik dipisahkan dari profil agar materi autentikasi dapat dirotasi tanpa menulis ulang data identitas.
+- Sesi mewakili akses pemilik yang terautentikasi dan memiliki aturan kedaluwarsa/pencabutan eksplisit.
+- Peristiwa autentikasi mencatat hasil terkait keamanan, misalnya lockout dan siklus hidup sesi.
 
-Conceptual relationship: one owner has credential history and multiple sessions; sessions
-may produce audit/authentication events.
+Relasi konseptual: satu pemilik memiliki riwayat kredensial dan beberapa sesi; sesi dapat menghasilkan peristiwa audit/autentikasi.
 
-### Conversations
+### Percakapan
 
-- A conversation belongs to the owner and contains ordered messages.
-- Each message has a role, content, timestamps, and optional execution metadata.
-- Conversation deletion must respect referential integrity; child messages are not left
-  orphaned.
-- Attachments are a future/extension entity and must have explicit ownership, type,
-  storage reference, size limits, and retention policy before implementation.
+- Satu percakapan dimiliki oleh pemilik dan berisi pesan berurutan.
+- Setiap pesan memiliki peran, konten, waktu, dan metadata eksekusi opsional.
+- Penghapusan percakapan harus menjaga integritas referensial; pesan anak tidak boleh tertinggal tanpa induk.
+- Lampiran adalah entitas ekstensi/mendatang dan sebelum diimplementasikan harus memiliki kepemilikan, tipe, referensi penyimpanan, batas ukuran, serta kebijakan retensi yang eksplisit.
 
-Conceptual relationship: owner 1:N conversations; conversation 1:N messages; message 1:N
-attachments (when attachment persistence is implemented).
+Relasi konseptual: pemilik 1:N percakapan; percakapan 1:N pesan; pesan 1:N lampiran (jika persistensi lampiran sudah diterapkan).
 
-### AI orchestration
+### Orkestrasi AI
 
-- Provider configuration stores only non-secret metadata and references a secret by
-  environment-variable name.
-- Model selection is policy-driven; disabled providers must not be eligible for routing.
-- Each AI task represents one logical operation; execution attempts represent individual
-  provider/model attempts and fallback outcomes.
-- Provider API keys remain in Runtime environment configuration and are never persisted
-  as Core provider records.
+- Konfigurasi penyedia hanya menyimpan metadata non-rahasia dan referensi nama variabel lingkungan untuk rahasia.
+- Pemilihan model dikendalikan kebijakan; penyedia nonaktif tidak boleh dipilih oleh routing.
+- Setiap tugas AI mewakili satu operasi logis; percobaan eksekusi mewakili percobaan pada penyedia/model dan hasil fallback.
+- Kunci API penyedia tetap berada di konfigurasi lingkungan Runtime dan tidak pernah disimpan sebagai catatan penyedia di Core.
 
-Conceptual relationship: provider 1:N models; conversation/message workflows may create
-AI tasks; task 1:N execution attempts.
+Relasi konseptual: penyedia 1:N model; alur percakapan/pesan dapat membuat tugas AI; tugas 1:N percobaan eksekusi.
 
-### Permanent memory
+### Memori permanen
 
-- A memory is a durable candidate accepted by Core policy.
-- Memory records include category, content, confidence/importance, sensitivity, permission
-  scope, status, and lifecycle timestamps as supported by the current schema.
-- Provenance/source records explain where a memory originated.
-- Revisions preserve changes over time; relations connect semantically related memories.
-- Pending approval is a lifecycle state, not a separate trust boundary: pending records
-  must remain unavailable to ordinary retrieval.
-- Soft deletion hides a record from active retrieval while retaining history.
+- Memori merupakan kandidat jangka panjang yang diterima oleh kebijakan Core.
+- Catatan memori mencakup kategori, konten, keyakinan/kepentingan, sensitivitas, scope izin, status, dan timestamp siklus hidup sesuai skema saat ini.
+- Provenance/sumber menjelaskan asal memori.
+- Revisi mempertahankan perubahan dari waktu ke waktu; relasi menghubungkan memori yang saling terkait secara semantik.
+- Persetujuan tertunda adalah status siklus hidup, bukan batas kepercayaan terpisah. Catatan tertunda tidak boleh tersedia untuk pencarian biasa.
+- Penghapusan lunak menyembunyikan catatan dari pengambilan konteks aktif sambil mempertahankan riwayat.
 
-Conceptual relationship: memory 1:N revisions; memory N:M memory relations; memory 1:N
-sources. Exact relation cardinality and foreign keys are defined by migrations.
+Relasi konseptual: memori 1:N revisi; memori N:M relasi memori; memori 1:N sumber. Kardinalitas relasi dan foreign key yang tepat ditentukan oleh migrasi.
 
-### Personality and behavior
+### Kepribadian dan perilaku
 
-- Fixed core identity is distinct from adaptive personality values.
-- Personality profiles and versions hold approved adaptive traits and their history.
-- Behavior profiles and versions hold interaction modes and proactive permissions.
-- Proactive triggers are evaluated under explicit capabilities, quiet hours, cooldowns,
-  and frequency limits; events and deliveries record lifecycle outcomes.
-- Personality controls how Fala expresses herself; behavior controls when and how she may
-  initiate or continue an interaction. These domains must not be collapsed.
+- Identitas inti tetap terpisah dari nilai kepribadian adaptif.
+- Profil dan versi kepribadian menyimpan sifat adaptif yang disetujui serta riwayatnya.
+- Profil dan versi perilaku menyimpan mode interaksi serta izin proaktif.
+- Pemicu proaktif dievaluasi berdasarkan kemampuan eksplisit, jam tenang, cooldown, dan batas frekuensi; peristiwa serta pengiriman mencatat hasil siklus hidup.
+- Kepribadian mengatur cara Fala mengekspresikan diri; perilaku mengatur kapan dan bagaimana Fala boleh memulai atau melanjutkan interaksi. Kedua domain ini tidak boleh digabungkan.
 
-### Background tasks and audit
+### Tugas latar belakang dan audit
 
-- Background tasks are accepted only for registered handler types.
-- Task events record state changes, retries, cancellation, and completion/failure.
-- Audit events capture security-sensitive and owner-relevant actions without storing
-  secrets or unnecessary message content.
+- Tugas latar belakang hanya diterima untuk tipe handler yang sudah terdaftar.
+- Peristiwa tugas mencatat perubahan status, percobaan ulang, pembatalan, serta keberhasilan/kegagalan.
+- Peristiwa audit menangkap tindakan sensitif keamanan dan tindakan yang relevan bagi pemilik tanpa menyimpan rahasia atau konten pesan yang tidak diperlukan.
 
-## 4. Logical data model
+## 4. Model data logis
 
-The following names are a conceptual inventory, not a promise that every item has a
-physical table today:
+Nama berikut merupakan inventaris konseptual, bukan jaminan bahwa setiap item sudah memiliki tabel fisik:
 
 ```text
 owner_profile
@@ -115,7 +92,7 @@ owner_profile
 owner_profile
   └── conversations
         └── messages
-              └── message_attachments (future/optional)
+              └── message_attachments (mendatang/opsional)
 
 AI providers
   └── provider_models
@@ -145,40 +122,31 @@ system_settings
 audit_events
 ```
 
-## 5. Persistence and integrity rules
+## 5. Aturan persistensi dan integritas
 
-- Use foreign keys for owned child records and define deletion behavior intentionally.
-- Use transactions when a domain operation changes multiple related records.
-- Enforce uniqueness and deduplication in the database when concurrency can violate an
-  application-only check.
-- Keep revisions/history separate from current active projections where auditability is
-  required.
-- Use explicit status fields and timestamps for lifecycle transitions.
-- Do not store secrets in provider records, memory records, task payloads, audit events,
-  or logs.
-- Use indexes that match owner-scoped lookup, lifecycle filtering, ordering, and retrieval.
-- Keep migrations forward-only in practice: add new numbered migrations rather than
-  editing an applied migration.
+- Gunakan foreign key untuk catatan anak yang dimiliki domain dan tentukan perilaku penghapusannya secara sengaja.
+- Gunakan transaksi ketika satu operasi domain mengubah beberapa catatan yang saling terkait.
+- Tegakkan keunikan dan deduplikasi di basis data jika konkurensi dapat melanggar pemeriksaan yang hanya dilakukan di aplikasi.
+- Pisahkan revisi/riwayat dari proyeksi aktif saat auditabilitas diperlukan.
+- Gunakan field status dan timestamp eksplisit untuk transisi siklus hidup.
+- Jangan menyimpan rahasia di catatan penyedia, memori, payload tugas, peristiwa audit, atau log.
+- Gunakan indeks yang sesuai dengan pencarian berdasarkan pemilik, filter siklus hidup, pengurutan, dan pengambilan konteks.
+- Perlakukan migrasi yang sudah diterapkan sebagai tidak boleh diubah: tambahkan migrasi bernomor baru.
 
-## 6. Current implementation versus future concepts
+## 6. Implementasi saat ini dibanding konsep mendatang
 
-Implemented persistence is defined by:
+Persistensi yang benar-benar diterapkan ditentukan oleh:
 - `apps/core/migrations/*.sql`
 - `apps/core/internal/modules/*/postgres.go`
-- domain service and integration tests under `apps/core/internal/modules` and
-  `apps/core/internal/integration`
+- Layanan domain dan pengujian integrasi di bawah `apps/core/internal/modules` serta `apps/core/internal/integration`
 
-Conceptual or future entities in this document include (but are not limited to) message
-attachments and any separately normalized provider/model, auth-event, personality-version,
-behavior-rule, proactive-delivery, or settings tables that are not present in the current
-migrations. Do not create them merely because they appear in this reference.
+Entitas konseptual atau mendatang pada dokumen ini antara lain lampiran pesan dan tabel terpisah yang dinormalisasi untuk penyedia/model, peristiwa autentikasi, versi kepribadian, aturan perilaku, pengiriman proaktif, atau pengaturan jika belum tersedia dalam migrasi saat ini. Jangan membuatnya hanya karena tercantum di referensi ini.
 
-## 7. Schema change workflow
+## 7. Alur perubahan skema
 
-1. Confirm the domain owner and the data lifecycle requirement.
-2. Inspect current migrations and repository implementations before designing a new table.
-3. Add a new numbered up/down migration pair; never edit an applied migration.
-4. Update the owning repository, service, API contract, and tests in the same scoped change.
-5. Validate migration rollback and forward behavior against an isolated development/test
-   database when credentials are available.
-6. Update this document only when the logical model or ownership boundary changes.
+1. Pastikan pemilik domain dan kebutuhan siklus hidup data.
+2. Periksa migrasi serta implementasi repository yang ada sebelum merancang tabel baru.
+3. Tambahkan pasangan migrasi naik/turun bernomor baru; jangan mengubah migrasi yang sudah diterapkan.
+4. Perbarui repository, service, kontrak API, dan pengujian pemilik domain dalam perubahan yang sama.
+5. Validasi migrasi maju dan rollback pada basis data pengembangan/pengujian terisolasi ketika kredensial tersedia.
+6. Perbarui dokumen ini hanya jika model logis atau batas kepemilikan berubah.
