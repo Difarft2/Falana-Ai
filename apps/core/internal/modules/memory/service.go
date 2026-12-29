@@ -239,7 +239,8 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (*Memory, error) {
 	if !allowedScopes[scope] {
 		return nil, ErrInvalid
 	}
-	if sensitivity == "sensitive" && in.PermissionScope == "" {
+	// Sensitive memories must never be downgraded to the normal retrieval scope.
+	if sensitivity == "sensitive" {
 		scope = "restricted"
 	}
 	confidence := in.Confidence
@@ -495,6 +496,11 @@ func (s *Service) Update(ctx context.Context, id string, in UpdateInput) (*Memor
 		}
 		m.Status = *in.Status
 	}
+	// Apply this invariant after all patch fields so PermissionScope cannot
+	// override the restriction when Sensitivity is sensitive.
+	if m.Sensitivity == "sensitive" {
+		m.PermissionScope = "restricted"
+	}
 	if in.Provenance != nil {
 		if m.Provenance == nil {
 			m.Provenance = map[string]any{}
@@ -595,7 +601,9 @@ func (s *Service) Search(ctx context.Context, opts SearchOptions) ([]Memory, err
 		if m.ExpiresAt != nil && !opts.Now.Before(*m.ExpiresAt) {
 			continue
 		}
-		if !opts.IncludeRestricted && m.PermissionScope == "restricted" {
+		// Defense in depth: legacy rows with an inconsistent scope must not
+		// leak sensitive memories into ordinary model context.
+		if !opts.IncludeRestricted && (m.PermissionScope == "restricted" || m.Sensitivity == "sensitive") {
 			continue
 		}
 		score := 0.0
