@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.14,<3.15"
 dependencies = [
   "fastapi>=0.170.1,<0.171.0",
+  "httpx>=0.29.0,<1.0.0",
   "pydantic-settings>=2.16.4,<3.0.0",
   "uvicorn>=0.58.0,<0.59.0",
 ]
@@ -15,7 +16,6 @@ fala-ai-runtime = "fala_ai_runtime.main:run"
 
 [dependency-groups]
 dev = [
-  "httpx>=0.29.0,<1.0.0",
   "pytest>=9.2.0,<10.0.0",
   "ruff>=0.17.8,<0.18.0",
 ]

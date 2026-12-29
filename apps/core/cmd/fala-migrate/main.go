@@ -23,7 +23,7 @@ func run() error {
 		return err
 	}
 
-	logger := logging.New(cfg.LogLevel, cfg.Environment)
+	logger := logging.New(cfg.LogLevel, cfg.Environment, "fala-migrate")
 	slog.SetDefault(logger)
 
 	if cfg.DatabaseURL == "" {
