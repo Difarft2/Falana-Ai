@@ -1,60 +1,54 @@
-# Core Module Boundaries
+# Batas Modul Core
 
-`apps/core` is a modular monolith. Packages are organized so future domain modules can
-evolve independently without turning into separate services prematurely.
+`apps/core` menggunakan arsitektur Modular Monolith. Paket disusun agar modul domain dapat berkembang secara mandiri tanpa terlalu dini dipecah menjadi layanan terpisah.
 
-## Current layout
+## Struktur saat ini
 
 ```text
 apps/core/
 ├── cmd/
-│   ├── fala-core/       # HTTP server entrypoint and dependency wiring
-│   └── fala-migrate/    # Migration runner entrypoint
+│   ├── fala-core/       # Titik masuk server HTTP dan wiring dependensi
+│   └── fala-migrate/    # Titik masuk pelaksana migrasi
 ├── internal/
-│   ├── config/          # Environment-based configuration
-│   ├── logging/         # slog JSON logger
-│   ├── database/        # pgx pool and golang-migrate runner
-│   ├── httpapi/         # Chi router, middleware, health/readiness handlers
-│   ├── idgen/           # ID generation helper
-│   ├── app/             # Application composition, HTTP handlers, chat flow
+│   ├── config/          # Konfigurasi berbasis variabel lingkungan
+│   ├── logging/         # Logger JSON slog
+│   ├── database/        # Pool pgx dan pelaksana migrasi golang-migrate
+│   ├── httpapi/         # Router Chi, middleware, handler kesehatan/readiness
+│   ├── idgen/           # Pembantu pembuatan ID
+│   ├── app/             # Komposisi aplikasi, handler HTTP, alur chat
 │   └── modules/         # auth, conversation, memory, personality, behavior, orchestration, tasks, audit
-└── migrations/          # Embedded SQL migration files
+└── migrations/          # Berkas migrasi SQL yang disematkan
 ```
 
-## Dependency rules
+## Aturan dependensi
 
-1. `cmd/*` wires configuration, logging, database, and HTTP layers. Keep wiring here, not
-   in package initializers.
-2. Platform packages (`config`, `logging`, `database`, `httpapi`) must not import future
-   domain modules.
-3. Future domain modules live under `internal/modules/<module-name>/`. A module may define
-   its domain types, service interfaces, and persistence adapters inside its own package.
-4. Modules must not import each other's internal implementation. Cross-module work is
-   coordinated through explicit application interfaces or shared contracts.
-5. Only the core owns PostgreSQL. The Python AI runtime must not import or depend on a
-   PostgreSQL driver; it uses explicit HTTP/contract interfaces to the core.
-6. Avoid `pkg/` or generic utility packages until a concrete shared need exists.
+1. `cmd/*` menghubungkan konfigurasi, logging, basis data, dan lapisan HTTP. Hindari wiring di initializer paket.
+2. Paket infrastruktur (`config`, `logging`, `database`, `httpapi`) tidak boleh mengimpor modul domain.
+3. Modul domain berada di `internal/modules/<nama-modul>/`. Setiap modul dapat memiliki tipe domain, antarmuka service, dan adapter persistensinya sendiri.
+4. Modul tidak boleh mengimpor implementasi internal modul lain. Koordinasi lintas modul dilakukan melalui antarmuka aplikasi atau kontrak bersama yang eksplisit.
+5. Hanya Core yang memiliki akses PostgreSQL. Python AI Runtime tidak boleh mengimpor driver PostgreSQL; komunikasi dilakukan melalui HTTP/kontrak eksplisit.
+6. Hindari membuat `pkg/` atau paket utilitas generik sebelum ada kebutuhan bersama yang nyata.
 
-## Implemented modules
+## Modul yang sudah tersedia
 
-- `auth`: Argon2id owner PIN, lockout, expiry, sessions.
-- `conversation`: conversations and messages.
-- `memory`: permanent memory engine with revisions, relations, retrieval, candidates.
-- `personality`: immutable core identity and versioned adaptive profiles.
-- `behavior`: profiles, quiet hours, proactive policy and trigger lifecycle.
-- `orchestration`: provider policy, runtime HTTP client, tracked AI tasks and attempts.
-- `tasks`: persistent background task queue, worker handlers, retries and events.
-- `audit`: owner-visible security and lifecycle events.
+- `auth`: PIN pemilik Argon2id, lockout, masa berlaku, dan sesi.
+- `conversation`: percakapan dan pesan.
+- `memory`: mesin memori permanen, revisi, relasi, pengambilan konteks, dan kandidat.
+- `personality`: identitas inti tetap dan profil adaptif berversi.
+- `behavior`: profil, jam tenang, kebijakan proaktif, dan siklus hidup pemicu.
+- `orchestration`: kebijakan penyedia, klien Runtime HTTP, serta pencatatan tugas dan percobaan AI.
+- `tasks`: antrean tugas latar belakang persisten, handler, percobaan ulang, dan peristiwa.
+- `audit`: catatan keamanan dan siklus hidup yang dapat dilihat pemilik.
 
-Each module keeps its own repository interface with PostgreSQL and in-memory adapters.
-`internal/app` composes modules and mounts HTTP handlers; modules do not import each other's
-internal implementation.
+Setiap modul menjaga antarmuka repository sendiri dengan adapter memori dan PostgreSQL. `internal/app` mengomposisikan modul serta memasang handler HTTP; modul tidak mengimpor implementasi internal modul lain.
 
-## Health endpoints
+## Endpoint kesehatan
 
-- `GET /healthz` — liveness; returns `200` when the process is serving and does not depend
-  on PostgreSQL configuration or connectivity.
-- `GET /readyz` — readiness; reports `503` with `database: "not_configured"` when
-  `FALA_DATABASE_URL` is unset, `503` with `database: "unavailable"` when configured but the
-  ping fails, and `200` with `database: "ok"` when healthy. A temporary startup ping
-  failure does not stop the HTTP server, so readiness can report recovery later.
+- `GET /healthz` — pemeriksaan liveness. Mengembalikan `200` jika proses melayani permintaan dan tidak bergantung pada koneksi PostgreSQL.
+- `GET /readyz` — pemeriksaan readiness. Memeriksa dependensi yang diperlukan oleh Core, termasuk konektivitas basis data jika dikonfigurasi. Status koneksi yang berhasil tidak dengan sendirinya membuktikan bahwa seluruh migrasi sudah diterapkan.
+
+## Aturan perubahan skema
+
+- Tambahkan pasangan migrasi bernomor baru di `migrations/`; jangan mengubah migrasi yang sudah diterapkan.
+- Migrasi dijalankan melalui `go run ./cmd/fala-migrate` dengan `FALA_DATABASE_URL` tersedia di lingkungan proses.
+- Pengujian integrasi menggunakan skema khusus per pengujian. Jangan menjalankannya terhadap basis data produksi.
