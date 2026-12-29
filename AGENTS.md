@@ -1,156 +1,180 @@
 # AGENTS.md — Falana AI (FALA)
 
-This file defines project-specific rules for coding agents and contributors working in
-this repository. Read it before changing code, dependencies, infrastructure, or docs.
+Project rules for coding agents and contributors. Read this file before changing code,
+dependencies, infrastructure, configuration, or documentation.
 
-## Project identity
+## Project identity and current status
 
-Falana AI (FALA) is a personal AI companion project. The repository currently contains
-only the local project foundation: a Go core scaffold, a Python AI runtime scaffold, a
-Vue dashboard shell, workspace configuration, and documentation. Do not describe planned
-features as implemented.
+Falana AI (FALA) is a personal AI companion: **Friend First, Assistant Second**. The
+repository contains an implemented foundation covering Phases 2–8 and hardening work,
+not merely empty scaffolding. Do not describe implemented features as planned, and do
+not describe unverified live-environment behavior as production-verified.
+
+Current implementation:
+- Go Core modular monolith: owner authentication, policy, orchestration, domain modules,
+  PostgreSQL persistence adapters/migrations, background task processing, and HTTP APIs.
+- Python AI Runtime: provider routing, model integration, personality/behavior context,
+  memory-candidate extraction, internal authentication, and structured redacted logging.
+- Vue dashboard: owner setup/sign-in and operational views for conversations, memories,
+  personality, behavior, providers, tasks, and system/audit information.
+- PostgreSQL: Core-owned persistence. Runtime and dashboard must not access it directly.
+
+Still outside the current implemented scope: external platform adapters (WhatsApp,
+Telegram, Discord), deployment automation, CI/CD, and live validation against an
+operator-provided PostgreSQL database or external model provider.
 
 ## Architecture
 
-- The agreed architecture is a **modular monolith**.
-- `apps/core` (Go) is the central orchestrator, domain logic owner, persistence boundary,
-  and owner of PostgreSQL access.
-- `apps/ai-runtime` (Python) hosts the AI runtime and model integration layer. It must not
-  connect directly to PostgreSQL; persistence goes through the core with explicit contracts.
-- `apps/dashboard` is a Vue 3 + Vite + TypeScript + Tailwind CSS 4 web client.
-- `apps/interfaces` is reserved for future platform adapters; do not add code there until a
-  concrete adapter requirement exists.
-- `packages/contracts` is reserved for shared API and event contracts.
-- `packages/shared` is reserved for shared development utilities and types.
-- `infrastructure` holds local infrastructure configuration and future deployment config.
-- `docs` holds architecture, decisions, development, and security documentation.
+- The agreed architecture is a **modular monolith**, not a microservices system.
+- `apps/core` (Go) is the central authority for owner identity, authorization, domain
+  policy, orchestration, task lifecycle, and PostgreSQL access.
+- `apps/ai-runtime` (Python) performs AI/runtime work and provider integration. It
+  receives only the non-secret provider policy it needs from Core, resolves API keys
+  from its own environment, and must never connect directly to PostgreSQL.
+- `apps/dashboard` is a UI client. It communicates with Core APIs and must not contain
+  domain policy or direct database access.
+- `apps/interfaces` is reserved for future platform adapters. Do not add an adapter
+  without a concrete, approved platform requirement.
+- `packages/contracts` and `packages/shared` are reserved for genuinely shared
+  contracts/utilities; avoid speculative placeholder packages.
+- Keep Core modules internally separated. Extract a component into another service only
+  when a demonstrated requirement justifies it and the owner approves it.
 
-### Modular monolith principles
+### Core module boundaries
 
-- Keep domain boundaries explicit inside the Go core (future `internal/modules/<module>`).
-- Modules own their domain logic, persistence adapters, and application services behind
-  interfaces. Do not import another module's internal packages; coordinate through explicit
-  application interfaces or shared contracts.
-- Platform concerns belong under `apps/core/internal/{config,logging,database,httpapi}`.
-- Do not split components into microservices unless a demonstrated requirement justifies
-  extraction.
-- Do not add Redis, Kafka, Kubernetes, message brokers, service meshes, or similar
-  infrastructure without a demonstrated requirement and explicit approval.
-- Prefer standard library and minimal dependencies.
+Implemented Core modules currently include:
+`auth`, `conversation`, `memory`, `personality`, `behavior`, `orchestration`,
+`tasks`, and `audit`. `internal/app` composes modules and exposes HTTP handlers.
+Modules must not import one another's private implementation; coordinate through explicit
+application interfaces or shared contracts.
+
+### Data and trust boundaries
+
+- PostgreSQL is owned exclusively by Core.
+- Runtime calls are authenticated with the internal service token. Fail closed when the
+  token is absent or invalid.
+- Owner-facing routes require owner authentication except for explicitly public
+  authentication/bootstrap and health endpoints.
+- Provider policy is non-secret. Never send API key values, owner PINs, session tokens,
+  database URLs, or other credentials to the Runtime as policy data.
+- Memory extraction is a proposal, not authorization to persist. Core applies memory
+  quality, sensitivity, scope, deduplication, approval, and deletion rules.
+- Proactive behavior and background tasks must respect explicit permissions, quiet hours,
+  cooldowns, limits, cancellation, and registered task handlers. Never add hidden
+  monitoring or unbounded autonomous execution.
 
 ## Directory responsibilities
 
-| Path | Responsibility | Notes |
-|---|---|---|
-| `apps/core` | Go core API and domain foundation | Owns PostgreSQL connectivity and migrations |
-| `apps/ai-runtime` | Python FastAPI AI runtime foundation | No AI providers or models yet |
-| `apps/dashboard` | Vue 3 dashboard shell | TailAdmin Vue base with reusable UI primitives |
-| `apps/interfaces` | Future platform adapters | Documentation only until needed |
-| `packages/contracts` | Future API/event contracts | No generated placeholders |
-| `packages/shared` | Future shared utilities/types | No generated placeholders |
-| `infrastructure` | Local/deployment infrastructure config | No unnecessary containers |
-| `docs` | Reviewed public documentation | Never store secrets or private notes |
+| Path | Responsibility |
+|---|---|
+| `apps/core` | Go HTTP API, policy/orchestration, domain modules, PostgreSQL and migrations |
+| `apps/ai-runtime` | Python FastAPI runtime and provider integrations; no database access |
+| `apps/dashboard` | Vue 3 + Vite + TypeScript + Tailwind CSS 4 owner dashboard |
+| `apps/interfaces` | Future platform adapters; currently reserved |
+| `packages/contracts` | Shared API/event contracts when needed |
+| `packages/shared` | Shared utilities/types when needed |
+| `infrastructure` | Local infrastructure notes and future deployment configuration |
+| `docs` | Architecture, decisions, setup, implementation status, audits, and security |
 
 ## Language and tooling conventions
 
 ### Go (`apps/core`)
 
-- Use the existing Go 1.27.5 installation. Module path is
-  `github.com/Difarft2/Falana-Ai/apps/core`.
-- Layout: `cmd/` for binaries, `internal/` for private packages, `migrations/` for SQL.
+- Follow the version pinned/declared by the repository's Go toolchain and module files.
+- Keep `cmd/` for executable entrypoints, `internal/` for private packages, and
+  `migrations/` for SQL migration pairs.
 - Use `log/slog` structured JSON logging and environment-based configuration.
-- Keep handlers thin; wire dependencies in `cmd/fala-core/main.go`.
-- Use `gofmt`, `go vet ./...`, `go test ./...`, and `go build ./...`.
-- Do not add business logic to the foundation without a scoped task.
+- Keep HTTP handlers thin; compose dependencies in the application/entrypoint layer.
+- Validate with `gofmt`, `go vet ./...`, `go test ./...`, and `go build ./...`.
+- Do not edit an applied migration. Add a new numbered up/down pair.
 
 ### Python (`apps/ai-runtime`)
 
-- Use `uv` with the project-local `.venv` and Python 3.14 (`pyproject.toml` +
-  `uv.lock`).
-- Keep dependencies minimal. Do not install large ML frameworks until a concrete model
-  integration requires them.
-- Use type hints, Pydantic settings for configuration, and JSON structured logging.
-- Run `uv run pytest` and `uv run ruff check .`.
-- Never add a PostgreSQL driver or direct database access here.
+- Use `uv`, `pyproject.toml`, and the committed `uv.lock`.
+- Keep dependencies minimal; do not add large ML frameworks without a concrete provider
+  or model requirement.
+- Use type hints, Pydantic configuration, and structured JSON logging.
+- Validate with `uv run pytest`, `uv run ruff check .`, and `uv lock --check`.
+- Never add a PostgreSQL driver or direct database access to this application.
 
 ### Vue / TypeScript (`apps/dashboard`)
 
 - Use Vue 3 Composition API with `<script setup lang="ts">`, Vue Router, and strict
   TypeScript. Do not convert the dashboard to Nuxt.
-- Use Tailwind CSS 4 tokens from `src/assets/main.css`. Do not introduce a
-  `tailwind.config.js`.
-- Follow existing RTL/logical property conventions (`ms-`, `me-`, `ps-`, `pe-`, `start-`,
-  `end-`) and include dark mode variants for styled elements.
+- Use Tailwind CSS 4 tokens from `src/assets/main.css`; do not introduce a
+  `tailwind.config.js` unless the stack is deliberately changed.
+- Follow RTL/logical property conventions (`ms-`, `me-`, `ps-`, `pe-`, `start-`,
+  `end-`) and include dark-mode variants for styled elements.
 - Keep reusable primitives under `src/components/ui/`, shared wrappers under
-  `src/components/common/`, and layout under `src/components/layout/`. Do not delete
-  reusable primitives merely because the current dashboard does not use them yet.
-- Preserve the TailAdmin MIT license and attribution in `apps/dashboard/LICENSE`,
-  `apps/dashboard/README.md`, and documentation.
-- Run `pnpm --dir apps/dashboard type-check`, `lint`, and `build` for dashboard changes.
+  `src/components/common/`, and layouts under `src/components/layout/`.
+- Preserve TailAdmin MIT license and attribution in `apps/dashboard/LICENSE`,
+  `apps/dashboard/README.md`, and relevant documentation.
+- Validate with `pnpm --dir apps/dashboard type-check`, `lint`, and `build`.
 
 ### JavaScript package management
 
-- Use **pnpm exclusively**. Never use npm or yarn to install dependencies.
-- Do not commit `package-lock.json` or `yarn.lock`; the workspace lockfile is
-  `pnpm-lock.yaml` at the repository root.
-- Add workspace scripts to root `package.json` when useful; keep app-specific scripts in
-  `apps/dashboard/package.json`.
+- Use **pnpm exclusively**. Do not use npm or yarn to install dependencies.
+- Keep the root `pnpm-lock.yaml` authoritative. Do not commit `package-lock.json`
+  or `yarn.lock`.
 - Avoid unnecessary root dependencies and duplicated installations.
 
 ## Security requirements
 
-- Never commit real credentials, database passwords, API keys, tokens, private keys, PINs
-  or PIN hashes, session material, or personal data. This is a public repository.
-- Use ignored `.env` files locally; commit only sanitized `.env.example` templates with
-  placeholders. The Go core reads process environment only (load `.env` with
-  `set -a; . ./.env; set +a` or export variables), while the Python runtime loads
-  `apps/ai-runtime/.env` via `pydantic-settings` when run from that directory.
-- Do not print secrets in logs, docs, error messages, or reports. Connection URLs must not
-  be logged because they may contain credentials.
-- Bind local services to `127.0.0.1` by default.
-- Do not modify PostgreSQL system configuration or create another cluster.
-- Do not modify GitHub settings or branch protection.
-- Do not create CI/CD workflows or deploy anything unless explicitly requested.
-- Treat any committed secret as compromised: rotate it immediately; history rewriting is
-  not sufficient.
+- Never commit real credentials, database passwords, API keys, tokens, private keys,
+  owner PINs/PIN hashes, session material, or personal data.
+- Commit only sanitized `.env.example` templates. Real `.env` files remain local and
+  ignored by Git.
+- Never print secrets in logs, docs, errors, or test output. Do not log full database
+  connection URLs.
+- Bind local services to loopback by default. Do not expose development services publicly.
+- Do not modify PostgreSQL system configuration, create another cluster, or add a database
+  container as a shortcut.
+- Treat any committed secret as compromised and rotate it; do not attempt to solve a leak
+  solely by rewriting Git history.
+- Preserve owner approval and restricted-scope rules for sensitive memory operations.
 
 ## Database and migration conventions
 
-- PostgreSQL is owned by `apps/core` only. Use the native PostgreSQL 18.x installation;
-  do not add another database container or cluster.
-- Schema changes must be SQL migration pairs in `apps/core/migrations/` using
-  `golang-migrate` naming: `NNNNNN_description.up.sql` and `NNNNNN_description.down.sql`.
-- Never edit an applied migration; add a new numbered migration instead.
-- Migrations are embedded in the Go binary via `apps/core/migrations/embed.go` and applied
-  with `go run ./cmd/fala-migrate` when `FALA_DATABASE_URL` is set.
-- The initial baseline migration is intentionally empty; do not add domain tables until
-  the corresponding domain task is approved.
-- Keep credentials in environment variables and never hard-code them.
+- PostgreSQL is owned by `apps/core` only. Use the existing native PostgreSQL installation
+  described in setup documentation; do not create another cluster.
+- Migrations are SQL up/down pairs in `apps/core/migrations/` using
+  `NNNNNN_description.up.sql` and `NNNNNN_description.down.sql`.
+- Migrations are embedded in the Core binary. Apply them only with the documented migration
+  runner and an explicitly configured database URL.
+- Never edit an applied migration or drop/recreate an existing database, role, schema, or
+  user data as part of routine development.
+- PostgreSQL integration tests are opt-in and must use a dedicated development/testing
+  database; their harness must isolate its test schema.
 
-## Testing requirements
+## Testing and reporting
 
-- Add or update tests for changed behavior. Every Go package change must keep
-  `go test ./...` and `go vet ./...` passing. Every Python change must keep
-  `uv run pytest` and `uv run ruff check .` passing. Dashboard changes must pass
-  `vue-tsc --build`, ESLint, and a production Vite build.
-- Prefer fast unit tests with no external services. Do not require a live PostgreSQL
-  instance for unit tests; use interfaces/stubs. Document any manual database checks.
-- Validate configuration, imports, lockfiles, and `git diff` before reporting completion.
+- Add or update tests for changed behavior.
+- Prefer unit tests that do not require external services. Keep live PostgreSQL and external
+  provider smoke tests opt-in.
+- Report validation categories separately: unit tests, integration tests, E2E tests, and
+  live-environment verification. A skipped live test is not a passing live verification.
+- Review `git diff` for unrelated edits, accidental deletions, generated output, and
+  secrets before committing or opening a PR.
+- Do not claim production readiness solely because local unit/build checks pass.
 
 ## Git and branch workflow
 
-- Work only on a feature branch. Current flow: `feature/* -> develop -> staging -> main`.
+- Use short-lived feature branches and reviewed PRs:
+  `feature/* -> develop -> staging -> main` (documentation branches may use
+  `docs/*`).
 - Do not push directly to `develop`, `staging`, or `main`; use reviewed pull requests.
-- Do not create commits automatically. Do not run `git reset --hard` or `git clean`.
+- Do not force-push, reset shared branches, rewrite history, or run destructive cleanup.
 - Do not delete unrelated files. Preserve governance files (`SECURITY.md`, `.github/*`)
   unless the task explicitly changes them.
-- Keep changes scoped to the task and review the diff for accidental deletions or secrets.
+- Commit only when the task explicitly authorizes a commit. Keep commits scoped and
+  descriptive.
 
 ## Decision and safety rules
 
-- Do not introduce unnecessary architectural complexity or speculative services.
-- Ask the developer before any destructive operation or major architectural change
-  (new service boundary, new infrastructure dependency, schema-destructive migration,
-  major framework upgrade, or changing package managers).
-- Report unresolved decisions and missing prerequisites instead of guessing.
-- Document version constraints and reasons when retaining an older compatible version.
+- Do not introduce Redis, Kafka, Kubernetes, brokers, service meshes, or other speculative
+  infrastructure without a demonstrated requirement and explicit approval.
+- Ask before major architectural changes, new service boundaries, new infrastructure
+  dependencies, schema-destructive migrations, or framework/package-manager changes.
+- If documentation and implementation disagree, inspect the code and tests, then correct
+  the documentation; do not blindly follow stale statements.
+- Record unresolved decisions and missing prerequisites instead of guessing.

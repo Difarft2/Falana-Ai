@@ -1,59 +1,87 @@
 # Architecture Overview
 
-## Current state
+## Current architecture
 
-Falana AI is a **modular monolith** on a single development machine. The Go core owns
-orchestration, policy, authentication, conversation history, permanent memory, companion
-behavior, background tasks, and PostgreSQL. The Python runtime handles AI provider routing
-and response generation without direct database access. The Vue dashboard consumes the core
-HTTP API.
+Falana AI is a **modular monolith** with one central Go Core, a separate Python AI Runtime,
+a Vue dashboard, and PostgreSQL. The Core is the authority for owner authentication,
+authorization, domain policy, orchestration, task lifecycle, and persistence. The Runtime
+performs AI processing and model/provider integration. The dashboard is a client of Core
+APIs, not a second source of business rules.
 
 ```text
-apps/
-├── core          Go 1.27 modular monolith (HTTP API, config, logging, PostgreSQL, migrations)
-├── ai-runtime    Python 3.14 FastAPI runtime (config, JSON logging, health endpoint)
-├── dashboard     Vue 3 + Vite + TypeScript + Tailwind CSS 4 UI shell
-└── interfaces    Reserved for future platform adapters (no code yet)
-packages/
-├── contracts     Reserved for shared API/event contracts (no code yet)
-└── shared        Reserved for shared utilities/types (no code yet)
-infrastructure/   Local infrastructure notes; native PostgreSQL is the database
+Owner
+  |
+  v
+Vue Dashboard  ---- HTTP /api/v1 ---->  Go Core (modular monolith)
+                                           |       |
+                                           |       +---- PostgreSQL
+                                           |
+                                           +---- authenticated internal HTTP ----> Python AI Runtime
+                                                                                       |
+                                                                                       +---- model providers
 ```
+
+The Runtime does not connect to PostgreSQL. Provider credentials are resolved from Runtime
+environment variables; Core sends only non-secret provider policy. Future platform
+interfaces (for example messaging adapters) are not part of the current implementation.
 
 ## Component responsibilities
 
-| Component | Responsibility | Current boundary |
+| Component | Responsibility | Boundary |
 |---|---|---|
-| `apps/core` | Central orchestrator, domain logic, policy, persistence, HTTP API | Owns PostgreSQL pool/migrations; exposes `/api/v1`, `/internal`, `/healthz`, `/readyz` |
-| `apps/ai-runtime` | AI runtime and model integration layer | Independent Python process; provider-agnostic routing/fallback; no DB driver or DB access |
-| `apps/dashboard` | Web interface | Vue SPA using owner auth and `/api/v1` views for chat, memory, personality, behavior, providers, tasks, system |
-| PostgreSQL 18.7 | Native local database | Managed by developer's native installation; no container created here |
+| `apps/core` | Owner auth, authorization, policy, orchestration, domain modules, background tasks, HTTP API | Sole owner of PostgreSQL connectivity and migrations |
+| `apps/ai-runtime` | AI request processing, provider routing/fallback, personality/behavior context, memory candidate extraction | Authenticated internal API; no database access |
+| `apps/dashboard` | Owner-facing UI for chat, memories, personality, behavior, providers, tasks, and system/audit | Calls Core APIs; no direct Runtime or database access |
+| PostgreSQL | Durable application state | Accessed only by Core |
+| External model providers | Model inference | Credentials remain in Runtime environment |
 
-## Technology choices and versions
+## Core domain modules
 
-Runtime versions available locally and used for validation:
+The Go Core currently composes these modules under `apps/core/internal/modules`:
 
-- Go 1.27.5
-- Python 3.14.10 (project `.venv`, managed by `uv` 0.13.15)
-- Node.js 22.24.0
-- pnpm 12.28.0
-- PostgreSQL 18.7 (native)
-- Docker 29.10.2 (installed locally; not used by this foundation)
+- `auth`: owner PIN lifecycle, lockout, sessions, and authorization.
+- `conversation`: conversation and message lifecycle.
+- `memory`: permanent memories, quality controls, revisions, relations, retrieval, and approval.
+- `personality`: fixed identity and versioned adaptive profiles.
+- `behavior`: behavior profiles, permissions, quiet hours, and proactive triggers.
+- `orchestration`: provider policy, Runtime client, AI task/attempt tracking.
+- `tasks`: bounded background task queue, handlers, retries, cancellation, and events.
+- `audit`: owner-visible security and lifecycle events.
 
-Declared dependencies are locked in `apps/core/go.mod` / `go.sum`,
-`apps/ai-runtime/pyproject.toml` / `uv.lock`, and repository-root `pnpm-lock.yaml`.
+See [Core Module Boundaries](core-modules.md) for package-level dependency rules.
 
-## Deployment and infrastructure state
+## Technology baseline
 
-No Docker Compose stack, Nginx configuration, reverse proxy, CI/CD workflow, or deployment
-is introduced yet. The previous repository README described a future multi-container
-deployment; that is not implemented in this foundation. A deployment topology is an open
-decision recorded in the decisions section.
+The repository pins or declares the supported versions in its toolchain and lockfiles:
 
-## Explicit non-goals
+- Go: see `apps/core/go.mod` and toolchain configuration.
+- Python: see `apps/ai-runtime/.python-version`, `pyproject.toml`, and `uv.lock`.
+- Dashboard: Vue 3, Vite, TypeScript, Tailwind CSS 4, and pnpm workspace.
+- Database: PostgreSQL; the repository does not provision or reconfigure a database cluster.
 
-- No Redis, Kafka, Kubernetes, message brokers, or additional infrastructure.
-- No modification of native PostgreSQL system configuration.
-- No platform adapters or deployment/CI automation yet.
-- Live PostgreSQL validation remains pending local credentials (see
-  `docs/development/implementation-status.md`).
+Use the committed lockfiles as the source of truth rather than copying version numbers from
+an old environment report.
+
+## Runtime and security boundaries
+
+- Owner-facing Core APIs require an authenticated owner session except explicitly public
+  bootstrap/authentication and health endpoints.
+- Core-to-Runtime calls use the internal service token and fail closed when it is missing.
+- Runtime validates the non-secret provider policy and resolves provider keys from its
+  own environment.
+- Memory extraction returns candidates. Core applies persistence policy, sensitivity and
+  permission scopes, duplicate checks, owner approval, and soft deletion.
+- Proactive behavior must respect owner-configured permissions, quiet hours, cooldowns,
+  and frequency limits. Background tasks must use registered handlers, bounded execution,
+  and cancellation.
+- Structured logs must redact credentials and sensitive values.
+
+## Deployment scope and verification
+
+The repository currently documents local development. It does not include a production
+deployment topology, public reverse proxy, platform adapters, or CI/CD automation.
+The local validation status and outstanding live checks are tracked in
+[Implementation Status](../development/implementation-status.md).
+
+Do not interpret successful unit tests or builds as proof of live PostgreSQL, external
+provider, or production deployment readiness.
