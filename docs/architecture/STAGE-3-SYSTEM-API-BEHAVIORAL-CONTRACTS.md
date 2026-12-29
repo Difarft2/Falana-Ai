@@ -1,126 +1,88 @@
-# Stage 3 — System, API, and Behavioral Contracts
+# Tahap 3 — Kontrak Sistem, API, dan Perilaku
 
-**Status:** Architecture contract for the current FALA foundation. This document describes
-component responsibilities and externally observable behavior; implementation details and
-endpoint schemas remain governed by the source code and API types.
+**Status:** Kontrak arsitektur untuk fondasi FALA saat ini. Dokumen ini menjelaskan tanggung jawab komponen dan perilaku yang terlihat dari luar. Detail implementasi dan skema endpoint tetap mengacu pada kode sumber serta tipe API.
 
-## 1. System boundary
+## 1. Batas sistem
 
-FALA has one central policy authority: the Go Core.
+Go Core merupakan satu-satunya otoritas kebijakan pusat FALA.
 
-| Component | Owns | Must not own |
+| Komponen | Memiliki tanggung jawab | Tidak boleh memiliki tanggung jawab |
 |---|---|---|
-| Go Core | Owner auth, authorization, domain policy, orchestration, durable state, task lifecycle, audit | Model-specific inference implementation |
-| Python AI Runtime | Prompt/context assembly, provider adapters, inference, response normalization, candidate extraction | Owner auth authority, PostgreSQL, durable memory decisions |
-| Dashboard | Presentation, forms, client-side navigation, API calls | Authorization decisions, domain policy, direct DB access |
-| Future platform adapters | Platform-specific message/event translation | Independent memory or identity stores |
+| Go Core | Autentikasi pemilik, otorisasi, kebijakan domain, orkestrasi, data persisten, siklus hidup tugas, audit | Implementasi inferensi yang khusus untuk model tertentu |
+| Python AI Runtime | Penyusunan prompt/konteks, adapter penyedia, inferensi, normalisasi respons, ekstraksi kandidat | Otoritas autentikasi pemilik, PostgreSQL, keputusan memori persisten |
+| Dashboard | Presentasi, formulir, navigasi sisi klien, pemanggilan API | Keputusan otorisasi, kebijakan domain, akses basis data langsung |
+| Adapter platform mendatang | Penerjemahan pesan/peristiwa khusus platform | Penyimpanan memori atau identitas yang berdiri sendiri |
 
-All interfaces (dashboard or future messaging adapters) must converge on the same Core owner,
-conversation, memory, personality, and behavior state.
+Semua antarmuka (Dashboard maupun adapter pesan mendatang) harus menggunakan sumber identitas pemilik, percakapan, memori, kepribadian, dan perilaku yang sama melalui Core.
 
-## 2. Core-to-Runtime contract
+## 2. Kontrak Core ke Runtime
 
-- Core initiates Runtime requests over the configured internal HTTP endpoint.
-- Internal calls carry the service authentication token and request correlation metadata.
-- Runtime fails closed when the internal token is absent or invalid.
-- Core supplies provider configuration as non-secret policy only: provider name/type,
-  base URL, environment-variable key reference, model list, enabled state, and priority.
-- Literal credentials, owner PINs, session cookies, database URLs, and arbitrary secret
-  fields must never be included in provider policy payloads.
-- Runtime resolves API keys from its own process environment. The `api_key_env` name is
-  constrained by validation in both services.
-- Provider retries, timeouts, and fallback are bounded. Errors returned to Core must be
-  normalized and sanitized; raw upstream bodies and credentials must not leak into logs
-  or owner-visible responses.
+- Core memulai permintaan Runtime melalui endpoint HTTP internal yang dikonfigurasi.
+- Panggilan internal membawa token autentikasi layanan dan metadata korelasi permintaan.
+- Runtime menolak permintaan jika token internal tidak tersedia atau tidak valid.
+- Core mengirim konfigurasi penyedia sebagai kebijakan non-rahasia: nama/jenis penyedia, URL dasar, referensi nama variabel lingkungan untuk kunci, daftar model, status aktif, dan prioritas.
+- Kredensial literal, PIN pemilik, cookie sesi, URL basis data, dan field rahasia arbitrer tidak boleh dimasukkan ke payload kebijakan penyedia.
+- Runtime mengambil kunci API dari lingkungan prosesnya sendiri. Nama `api_key_env` divalidasi oleh kedua layanan.
+- Percobaan ulang, timeout, dan fallback penyedia harus memiliki batas. Kesalahan yang dikembalikan ke Core harus dinormalisasi dan disanitasi; isi respons upstream dan kredensial tidak boleh bocor ke log atau respons yang terlihat pemilik.
 
-## 3. Owner authentication and authorization
+## 3. Autentikasi dan otorisasi pemilik
 
-- Initial owner setup is a controlled bootstrap operation; there is no public multi-user
-  registration flow.
-- Owner credentials are stored as a password/PIN hash using the configured Argon2id
-  parameters, never as plaintext.
-- Authentication failure handling includes bounded attempts and temporary lockout.
-- Owner-only APIs require a valid owner session or explicitly supported owner credential
-  mechanism. Public exceptions must be limited to setup/status/login/logout and health
-  routes as defined by the router.
-- Internal service authentication is separate from owner authentication. An internal token
-  must never grant owner privileges.
-- Dashboard authorization is only a convenience layer; Core middleware and handlers are
-  authoritative.
+- Setup pemilik pertama adalah operasi bootstrap yang dikendalikan; tidak ada pendaftaran multi-pengguna publik.
+- Kredensial pemilik disimpan sebagai hash PIN/kata sandi menggunakan parameter Argon2id yang dikonfigurasi, bukan sebagai teks biasa.
+- Penanganan kegagalan autentikasi mencakup batas percobaan dan penguncian sementara.
+- API khusus pemilik memerlukan sesi pemilik valid atau mekanisme kredensial pemilik yang secara eksplisit didukung. Pengecualian publik dibatasi pada endpoint setup/status/login/logout dan kesehatan sesuai router.
+- Autentikasi layanan internal terpisah dari autentikasi pemilik. Token internal tidak boleh memberikan hak istimewa pemilik.
+- Otorisasi Dashboard hanya membantu pengalaman navigasi; middleware dan handler Core tetap menjadi otoritas.
 
-## 4. Conversation and memory behavior
+## 4. Perilaku percakapan dan memori
 
-- Conversation messages are the record of dialogue. They are not interchangeable with
-  permanent memories.
-- Runtime may propose memory candidates, but Core owns the decision to persist, reject,
-  scope, approve, expire, or delete them.
-- Secret-like candidates are rejected. Low-confidence, transient, or question-shaped
-  candidates should not become durable facts by default.
-- Implicit sensitive/restricted candidates remain pending and unavailable to normal
-  retrieval until the owner approves them.
-- Restricted memories require an explicit permitted retrieval scope.
-- Soft deletion removes a memory from active lists/retrieval while retaining its revision
-  history for auditability.
-- Duplicate prevention must cover both active and pending records under concurrency.
+- Pesan percakapan merupakan rekam dialog. Pesan tidak dapat disamakan dengan memori permanen.
+- Runtime boleh mengusulkan kandidat memori, tetapi Core menentukan apakah kandidat disimpan, ditolak, diberi scope, disetujui, kedaluwarsa, atau dihapus.
+- Kandidat yang menyerupai rahasia harus ditolak. Kandidat dengan keyakinan rendah, bersifat sementara, atau berbentuk pertanyaan tidak boleh otomatis menjadi fakta permanen.
+- Kandidat sensitif/terbatas yang diekstrak secara implisit tetap berstatus tertunda dan tidak tersedia untuk pencarian normal sampai pemilik menyetujuinya.
+- Memori terbatas memerlukan scope pengambilan yang secara eksplisit diizinkan. Memori sensitif wajib menggunakan scope `restricted`.
+- Penghapusan lunak mengeluarkan memori dari daftar aktif dan pengambilan konteks, tetapi mempertahankan riwayat revisi untuk audit.
+- Pencegahan duplikasi harus mencakup data aktif dan tertunda meskipun operasi berjalan bersamaan.
 
-## 5. Personality and companion behavior
+## 5. Kepribadian dan perilaku companion
 
-- Fala's fixed core identity is immutable through ordinary profile updates.
-- Adaptive personality may adjust approved traits (for example warmth, humor, expression,
-  and interaction style) within validated bounds; it must not replace the core identity.
-- Behavior profiles and proactive rules are separate from personality traits.
-- Proactive initiation, activity companionship, contextual suggestions, project follow-up,
-  and interaction continuity are permitted only through explicitly configured signals and
-  integrations.
-- Quiet hours, cooldowns, frequency caps, capability permissions, and owner controls must
-  be enforced by Core, not merely described in prompts.
-- No hidden monitoring, unrestricted background observation, or unbounded autonomous
-  action is allowed.
+- Identitas inti Fala tidak dapat diubah melalui pembaruan profil biasa.
+- Kepribadian adaptif boleh menyesuaikan sifat yang diizinkan (misalnya kehangatan, humor, ekspresi, dan gaya interaksi) dalam batas tervalidasi; identitas inti tidak boleh diganti.
+- Profil perilaku dan aturan proaktif terpisah dari sifat kepribadian.
+- Inisiasi proaktif, pendampingan aktivitas, saran kontekstual, tindak lanjut proyek, dan kesinambungan interaksi hanya diizinkan melalui sinyal serta integrasi yang dikonfigurasi secara eksplisit.
+- Jam tenang, cooldown, batas frekuensi, izin kemampuan, dan kontrol pemilik harus ditegakkan oleh Core, bukan hanya ditulis di prompt.
+- Pemantauan tersembunyi, observasi latar belakang tanpa batas, dan tindakan otonom tanpa batas tidak diperbolehkan.
 
-## 6. Background task contract
+## 6. Kontrak tugas latar belakang
 
-- Task types must be registered with a Core-side handler before they can be scheduled or
-  executed.
-- Tasks have explicit lifecycle states and lifecycle events.
-- Execution is bounded by a configured timeout; retries/backoff and cancellation must be
-  observable.
-- Cancellation must be cooperative and recorded with its origin.
-- A task handler must not silently expand its own permissions or create arbitrary new task
-  types.
+- Jenis tugas harus didaftarkan dengan handler di sisi Core sebelum dapat dijadwalkan atau dijalankan.
+- Tugas memiliki status siklus hidup dan peristiwa siklus hidup yang eksplisit.
+- Eksekusi dibatasi timeout yang dikonfigurasi; percobaan ulang/backoff dan pembatalan harus dapat diamati.
+- Pembatalan harus bersifat kooperatif dan mencatat asal permintaan.
+- Handler tugas tidak boleh memperluas izinnya sendiri secara diam-diam atau membuat jenis tugas arbitrer.
 
-## 7. Dashboard API boundary
+## 7. Batas API Dashboard
 
-- Dashboard requests use the Core API and the owner authentication mechanism.
-- Dashboard must not call PostgreSQL or bypass Core policy by calling Runtime directly.
-- API response types belong in the dashboard API type layer and should reflect the actual
-  Core contract.
-- Client-side route guards improve navigation only; server-side authorization is mandatory.
-- API documentation endpoints follow the environment-specific security policy in
-  `docs/security/security-baseline.md`.
+- Permintaan Dashboard menggunakan API Core dan mekanisme autentikasi pemilik.
+- Dashboard tidak boleh memanggil PostgreSQL atau melewati kebijakan Core dengan memanggil Runtime secara langsung.
+- Tipe respons API berada di lapisan tipe API Dashboard dan harus mencerminkan kontrak Core yang benar-benar berlaku.
+- Penjaga rute sisi klien hanya membantu navigasi; otorisasi sisi server tetap wajib.
+- Endpoint dokumentasi API mengikuti kebijakan keamanan per lingkungan di `docs/security/security-baseline.md`.
 
-## 8. Logging, errors, and observability
+## 8. Logging, kesalahan, dan observabilitas
 
-- Core and Runtime emit structured logs.
-- Never log PINs, tokens, provider keys, cookies, database URLs, raw request bodies, or
-  unredacted upstream provider responses.
-- Correlate internal requests and background task lifecycle events without exposing
-  secret material.
-- Public errors should be stable and useful without disclosing stack traces, credentials,
-  internal network topology, or database connection details.
+- Core dan Runtime menghasilkan log terstruktur.
+- Jangan pernah mencatat PIN, token, kunci penyedia, cookie, URL basis data, isi mentah permintaan, atau respons penyedia upstream yang belum disamarkan.
+- Korelasikan permintaan internal dan peristiwa siklus hidup tugas latar belakang tanpa mengekspos materi rahasia.
+- Kesalahan publik harus stabil dan berguna tanpa mengungkap stack trace, kredensial, topologi jaringan internal, atau detail koneksi basis data.
 
-## 9. Contract evolution
+## 9. Evolusi kontrak
 
-- Update Core handlers, Runtime schemas, dashboard API types, tests, and documentation
-  together when a contract changes.
-- Prefer additive, backward-compatible changes where practical.
-- Breaking changes require an explicit migration plan and coordinated updates to every
-  caller.
-- Do not create a new service boundary or platform adapter as part of a contract-only
-  change without explicit approval.
+- Perbarui handler Core, skema Runtime, tipe API Dashboard, tes, dan dokumentasi secara bersamaan ketika kontrak berubah.
+- Utamakan perubahan aditif yang kompatibel ke belakang jika memungkinkan.
+- Perubahan yang memutus kompatibilitas memerlukan rencana migrasi eksplisit dan pembaruan terkoordinasi pada seluruh pemanggil.
+- Jangan membuat batas layanan baru atau adapter platform sebagai bagian dari perubahan kontrak saja tanpa persetujuan eksplisit.
 
-## 10. Source of truth
+## 10. Sumber kebenaran
 
-This document is the behavioral/system-level contract. Actual endpoint paths, request and
-response schemas, database migrations, feature flags, and configuration defaults are
-defined by the implementation and its tests. When a mismatch is found, verify the code,
-update this document, and record any unresolved design decision rather than guessing.
+Dokumen ini adalah kontrak tingkat sistem dan perilaku. Jalur endpoint sebenarnya, skema permintaan/respons, migrasi basis data, flag fitur, dan default konfigurasi ditentukan oleh implementasi serta pengujiannya. Jika ditemukan ketidaksesuaian, periksa kode, perbarui dokumen ini, dan catat keputusan desain yang belum selesai alih-alih menebak.
