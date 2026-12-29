@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { apiRequest, errorMessage } from '@/api/client'
 import type { Memory, MemoryDetail } from '@/api/types'
 import ComponentCard from '@/components/common/ComponentCard.vue'
@@ -51,6 +51,10 @@ const editContent = ref('')
 const editCategory = ref('preference')
 const editSensitivity = ref('normal')
 const editScope = ref('owner_only')
+
+watch(editSensitivity, (sensitivity) => {
+  if (sensitivity === 'sensitive') editScope.value = 'restricted'
+})
 const editImportance = ref(5)
 const editStatus = ref('active')
 const editReason = ref('')
@@ -394,7 +398,7 @@ onMounted(loadMemories)
                       v-model="editScope"
                       class="h-10 w-full rounded-[10px] border border-gray-300 bg-white px-2 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
                     >
-                      <option value="owner_only">owner_only</option>
+                      <option value="owner_only" :disabled="editSensitivity === 'sensitive'">owner_only</option>
                       <option value="restricted">restricted</option>
                     </select>
                   </div>
