@@ -124,7 +124,10 @@ credential environment variables are supplied.
 
 ## Documentation
 
+- [Documentation index](docs/README.md)
 - [Architecture overview](docs/architecture/overview.md)
+- [Stage 3 — System, API, and behavioral contracts](docs/architecture/STAGE-3-SYSTEM-API-BEHAVIORAL-CONTRACTS.md)
+- [Stage 4 — Domain and data architecture](docs/architecture/STAGE-4-DOMAIN-DATA-ARCHITECTURE.md)
 - [Core module boundaries](docs/architecture/core-modules.md)
 - [Implementation status (Phases 2–8)](docs/development/implementation-status.md)
 - [Decisions / ADRs](docs/decisions/)
