@@ -89,10 +89,18 @@ Also removed CSS sections for those third-party libraries from `src/assets/main.
 - `pnpm-workspace.yaml` explicitly allows the `esbuild` postinstall build script required
   by Vite.
 
+## Current FALA integration
+
+- Routes/views: sign-in, setup PIN, overview, conversations/chat, memories, personality,
+  behavior, providers, tasks, and system/audit.
+- API client under `src/api/` calls same-origin `/api/v1`; Vite dev server proxies `/api` to
+  `http://127.0.0.1:8080`.
+- Auth state lives in `src/stores/auth.ts`; the router guard redirects unauthenticated users
+  to setup or sign-in while the backend session cookie remains HttpOnly.
+- Sidebar navigation covers the implemented FALA views.
+
 ## Current limitations
 
-- Only an Overview placeholder route and a 404 page exist.
-- No API client, authentication, notifications data source, i18n framework, or FALA
-  business views exist.
+- Notifications dropdown remains template UI without a backend data source.
 - The language selector in the header only toggles RTL/LTR direction for template testing;
   it is not a complete localization system.

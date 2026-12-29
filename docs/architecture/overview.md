@@ -2,9 +2,11 @@
 
 ## Current state
 
-Falana AI is initialized as a lean **modular monolith** on a single development machine.
-Only scaffolding, configuration, health endpoints, and reusable UI primitives exist. No
-orchestrator, agent, memory, model-provider, or business logic is implemented.
+Falana AI is a **modular monolith** on a single development machine. The Go core owns
+orchestration, policy, authentication, conversation history, permanent memory, companion
+behavior, background tasks, and PostgreSQL. The Python runtime handles AI provider routing
+and response generation without direct database access. The Vue dashboard consumes the core
+HTTP API.
 
 ```text
 apps/
@@ -22,9 +24,9 @@ infrastructure/   Local infrastructure notes; native PostgreSQL is the database
 
 | Component | Responsibility | Current boundary |
 |---|---|---|
-| `apps/core` | Central orchestrator, domain logic, persistence, HTTP API | Owns PostgreSQL pool and migrations; exposes `/healthz` and `/readyz` |
-| `apps/ai-runtime` | AI runtime and model integration layer | Independent Python process; exposes `/healthz`; no AI providers or DB access |
-| `apps/dashboard` | Web interface | Static Vue SPA shell; no API calls or business views yet |
+| `apps/core` | Central orchestrator, domain logic, policy, persistence, HTTP API | Owns PostgreSQL pool/migrations; exposes `/api/v1`, `/internal`, `/healthz`, `/readyz` |
+| `apps/ai-runtime` | AI runtime and model integration layer | Independent Python process; provider-agnostic routing/fallback; no DB driver or DB access |
+| `apps/dashboard` | Web interface | Vue SPA using owner auth and `/api/v1` views for chat, memory, personality, behavior, providers, tasks, system |
 | PostgreSQL 18.7 | Native local database | Managed by developer's native installation; no container created here |
 
 ## Technology choices and versions
@@ -48,10 +50,10 @@ is introduced yet. The previous repository README described a future multi-conta
 deployment; that is not implemented in this foundation. A deployment topology is an open
 decision recorded in the decisions section.
 
-## Explicit non-goals for this foundation
+## Explicit non-goals
 
-- No FALA dashboard business functionality.
-- No AI provider or model integration.
-- No orchestrator, agent, memory, or conversation logic.
-- No Redis, Kafka, Kubernetes, or additional infrastructure.
+- No Redis, Kafka, Kubernetes, message brokers, or additional infrastructure.
 - No modification of native PostgreSQL system configuration.
+- No platform adapters or deployment/CI automation yet.
+- Live PostgreSQL validation remains pending local credentials (see
+  `docs/development/implementation-status.md`).

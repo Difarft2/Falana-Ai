@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { Badge } from '@/components/ui/badge'
 import {
   DropdownMenu,
@@ -13,8 +14,16 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useRTL } from '@/composables/useRTL'
-import { ChevronDownIcon, GlobeIcon, LayoutGridIcon } from '@/icons/layout'
+import { ChevronDownIcon, GlobeIcon, LayoutGridIcon, LogOutIcon } from '@/icons/layout'
+import { logoutOwner } from '@/stores/auth'
 import { cn } from '@/utils/cn'
+
+const router = useRouter()
+
+async function handleLogout() {
+  await logoutOwner()
+  await router.replace('/sign-in')
+}
 
 interface Language {
   id: string
@@ -63,7 +72,7 @@ const handleSelectLanguage = (id: string) => {
         FA
       </span>
 
-      <span class="me-1 block text-sm font-medium">Local workspace</span>
+      <span class="me-1 block text-sm font-medium">Owner</span>
 
       <ChevronDownIcon
         :class="
@@ -79,7 +88,7 @@ const handleSelectLanguage = (id: string) => {
       <div class="px-3 py-2">
         <span class="block text-sm font-medium text-gray-700 dark:text-gray-400">Falana AI</span>
         <span class="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">
-          Local foundation workspace
+          Sesi owner lokal
         </span>
       </div>
 
@@ -88,6 +97,11 @@ const handleSelectLanguage = (id: string) => {
       <DropdownMenuItem to="/">
         <LayoutGridIcon class="size-6" />
         Overview
+      </DropdownMenuItem>
+
+      <DropdownMenuItem @click="handleLogout">
+        <LogOutIcon class="size-6" />
+        Keluar
       </DropdownMenuItem>
 
       <DropdownMenuSub>

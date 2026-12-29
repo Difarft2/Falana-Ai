@@ -135,9 +135,10 @@ pnpm build
 The `lint` script runs ESLint in check-only mode (without `--fix`); use `pnpm --dir
 apps/dashboard exec eslint . --fix` when you explicitly want automatic fixes.
 
-No frontend environment variables are defined and no API calls are implemented yet, so no
-dashboard `.env.example` exists. Vite supports local ignored `.env` files in
-`apps/dashboard` when a future variable is needed.
+The dashboard API client uses same-origin `/api/v1`; during development Vite proxies `/api`
+to `http://127.0.0.1:8080`. No frontend environment variables or `.env.example` are required.
+Start the AI runtime and core first, then open the dashboard; the first visit redirects to
+`/setup` to create the owner PIN.
 
 ## Core
 
@@ -154,8 +155,13 @@ Configuration is read from process environment variables (see `apps/core/.env.ex
 - `FALA_ENV` (default `local`)
 - `FALA_HTTP_ADDR` (default `127.0.0.1:8080`)
 - `FALA_LOG_LEVEL` (default `info`)
-- `FALA_DATABASE_URL` (optional; when absent the server starts and `/readyz` reports
-  database not configured)
+- `FALA_DATABASE_URL` (optional; when absent the core uses in-memory repositories for local
+  development and `/readyz` reports database not configured)
+- `FALA_AI_RUNTIME_URL` (default `http://127.0.0.1:8001`)
+- `FALA_INTERNAL_SERVICE_TOKEN` (shared internal token; fail-closed when empty)
+- `FALA_COOKIE_SECURE` (default `false`; set `true` behind HTTPS)
+- `FALA_TASK_WORKER_ENABLED` (default `true`)
+- `FALA_TASK_TIMEOUT_SECONDS` (default `45`, range 1–600; bounds each background handler execution)
 
 Reminder: load `apps/core/.env` into the environment with `set -a; . ./.env; set +a`, or
 export the variables directly. The core does not parse `.env` itself.
@@ -181,7 +187,63 @@ The project uses a project-local `.venv` with Python 3.14, locked in `uv.lock`. 
 come from `FALA_AI_RUNTIME_*` environment variables and, when the runtime is started from
 `apps/ai-runtime`, an ignored local `.env` loaded by `pydantic-settings` (see
 `.env.example`). Process environment variables take precedence over `.env`. The runtime
-exposes `GET /healthz` on `127.0.0.1:8001` by default.
+exposes public `GET /healthz` on `127.0.0.1:8001`; `/v1/*` and `/internal/*` require
+`X-Internal-Service-Token` matching `FALA_INTERNAL_SERVICE_TOKEN` (fail-closed when empty).
+Docs UI (`/docs`, `/openapi.json`) is disabled unless `FALA_AI_RUNTIME_DOCS_ENABLED=true`.
+
+Additional runtime settings:
+
+- `FALA_AI_RUNTIME_PROVIDER_TIMEOUT_SECONDS` (default `30`, range >0–120)
+- `FALA_AI_RUNTIME_PROVIDER_MAX_ATTEMPTS` (default `2`, range 1–4)
+- `FALA_AI_RUNTIME_PROVIDER_RETRY_BACKOFF_SECONDS` (default `0.05`)
+- `FALA_AI_RUNTIME_PROVIDER_MAX_RETRY_AFTER_SECONDS` (default `30`, range 0–300)
+- `FALA_AI_RUNTIME_MAX_HISTORY_MESSAGES` (default `40`, range 1–200)
+
+Provider API key environment variables must follow `FALA_PROVIDER_[A-Z0-9_]+` (prefix
+`FALA_PROVIDER_`, uppercase letters/digits/underscores, 1–48 chars after the prefix).
+
+Provider policy defaults to the deterministic local `echo` provider when
+`FALA_AI_RUNTIME_PROVIDERS` is empty. When the core has provider policies configured, each
+chat request sends that non-secret policy to the runtime, which builds the request routing
+registry from it and resolves any API key from the named environment variable. For
+OpenAI-compatible endpoints, use `api_key_env` naming an environment variable that holds the
+secret; never store literal API keys in the core, request payload, or repository.
+
+Optional live OpenAI-compatible smoke test (skips unless explicitly configured; never put
+the key in provider JSON or logs):
+
+```bash
+cd apps/ai-runtime
+FALA_LIVE_PROVIDER_BASE_URL='https://provider.example/v1' \
+FALA_LIVE_PROVIDER_MODEL='your-model' \
+FALA_PROVIDER_LIVE_KEY='<operator-provided-key>' \
+uv run pytest tests/test_live_smoke.py -v
+```
+
+For the end-to-end flow, start the runtime and core with the same
+`FALA_INTERNAL_SERVICE_TOKEN`, then run the tagged E2E test:
+
+```bash
+cd apps/core
+go test -tags=e2e ./internal/app -run TestE2EPhase8FlowWithRealRuntime -v
+```
+
+## PostgreSQL integration harness
+
+The Go integration tests under `apps/core/internal/integration` are opt-in and require the
+`integration` build tag plus `FALA_TEST_DATABASE_URL` pointing at a development/testing
+database. Each test creates a unique `fala_it_*` schema, applies embedded migrations inside
+that schema via `database.MigrateSchema`, and drops only its own schema on cleanup. It does
+not use or modify PostgreSQL server configuration or existing schemas.
+
+```bash
+cd apps/core
+FALA_TEST_DATABASE_URL='postgres://fala_app:<password>@127.0.0.1:5432/fala_test?sslmode=disable' \
+go test -tags=integration ./internal/integration -v
+```
+
+If `FALA_TEST_DATABASE_URL` is unset, the tests skip cleanly. Run live migration checks
+separately with `FALA_DATABASE_URL` and `go run ./cmd/fala-migrate`.
 
 ## Validation summary
 
@@ -194,6 +256,9 @@ pnpm --dir apps/dashboard build
 
 # Go core
 cd apps/core && gofmt -l . && go vet ./... && go test ./... && go build ./...
+cd apps/core && go vet -tags=integration ./internal/integration
+# with an isolated test DB:
+# FALA_TEST_DATABASE_URL=... go test -tags=integration ./internal/integration -v
 
 # Python AI runtime
 cd apps/ai-runtime && uv run pytest && uv run ruff check . && uv lock --check

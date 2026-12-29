@@ -15,7 +15,9 @@ apps/core/
 │   ├── logging/         # slog JSON logger
 │   ├── database/        # pgx pool and golang-migrate runner
 │   ├── httpapi/         # Chi router, middleware, health/readiness handlers
-│   └── modules/         # Reserved for domain modules (README only for now)
+│   ├── idgen/           # ID generation helper
+│   ├── app/             # Application composition, HTTP handlers, chat flow
+│   └── modules/         # auth, conversation, memory, personality, behavior, orchestration, tasks, audit
 └── migrations/          # Embedded SQL migration files
 ```
 
@@ -33,10 +35,20 @@ apps/core/
    PostgreSQL driver; it uses explicit HTTP/contract interfaces to the core.
 6. Avoid `pkg/` or generic utility packages until a concrete shared need exists.
 
-## Future module candidates (not implemented)
+## Implemented modules
 
-Potential boundaries such as orchestration, agents, conversations, and memory are not
-created yet. Add them only when a scoped feature requires them, with interfaces and tests.
+- `auth`: Argon2id owner PIN, lockout, expiry, sessions.
+- `conversation`: conversations and messages.
+- `memory`: permanent memory engine with revisions, relations, retrieval, candidates.
+- `personality`: immutable core identity and versioned adaptive profiles.
+- `behavior`: profiles, quiet hours, proactive policy and trigger lifecycle.
+- `orchestration`: provider policy, runtime HTTP client, tracked AI tasks and attempts.
+- `tasks`: persistent background task queue, worker handlers, retries and events.
+- `audit`: owner-visible security and lifecycle events.
+
+Each module keeps its own repository interface with PostgreSQL and in-memory adapters.
+`internal/app` composes modules and mounts HTTP handlers; modules do not import each other's
+internal implementation.
 
 ## Health endpoints
 

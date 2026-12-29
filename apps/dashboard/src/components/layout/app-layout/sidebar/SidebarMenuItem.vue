@@ -25,7 +25,11 @@ const hasSubItems = computed(() => Boolean(props.nav.subItems?.length))
 const hasActiveChild = computed(() =>
   Boolean(props.nav.subItems?.some((subItem) => isSubItemActive(subItem.path))),
 )
-const isDirectActive = computed(() => Boolean(props.nav.path && props.nav.path === props.pathname))
+const isDirectActive = computed(() => {
+  if (!props.nav.path) return false
+  if (props.nav.path === props.pathname) return true
+  return props.nav.path !== '/' && props.pathname.startsWith(`${props.nav.path}/`)
+})
 const isItemActive = computed(() =>
   hasSubItems.value ? props.isOpen || hasActiveChild.value : isDirectActive.value,
 )
