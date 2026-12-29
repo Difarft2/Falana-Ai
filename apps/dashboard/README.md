@@ -1,18 +1,14 @@
-# FALA Dashboard
+# Dashboard FALA
 
-Vue 3 + Vite + TypeScript + Tailwind CSS 4 dashboard foundation.
+Fondasi Dashboard menggunakan Vue 3 + Vite + TypeScript + Tailwind CSS 4.
 
-This package is based on the TailAdmin Vue free template:
+Paket ini berasal dari templat gratis TailAdmin Vue:
 
-- Upstream: https://github.com/TailAdmin/vue-tailwind-admin-dashboard
-- Inspected upstream commit: `a1a5d44d5bf2ff2f3a97b93a44d28882e29547ce`
-- Upstream package version: `2.5.1`
-- License: MIT (see [LICENSE](./LICENSE))
+- Sumber upstream: https://github.com/TailAdmin/vue-tailwind-admin-dashboard
+- Commit upstream yang diperiksa: `a1a5d44d5bf2ff2f3a97b93a44d28882e29547ce`
+- Versi paket upstream: `2.5.1`
+- Lisensi: MIT (lihat [LICENSE](./LICENSE))
 
-The original TailAdmin MIT license and copyright notice are preserved.
-FALA adaptations remove demo pages, fake business data, and unused example
-assets while retaining the reusable UI primitives, layout shell, navigation,
-theme system, forms, tables, dialogs, and component library.
+Lisensi MIT dan pemberitahuan hak cipta asli TailAdmin tetap dipertahankan. Penyesuaian FALA menghapus halaman demo, data bisnis palsu, dan aset contoh yang tidak digunakan, sambil mempertahankan primitive UI, kerangka layout, navigasi, sistem tema, formulir, tabel, dialog, dan pustaka komponen yang dapat digunakan ulang.
 
-See `docs/development/dashboard.md` at the repository root for the retained
-and removed template inventory, and `pnpm-workspace.yaml` for workspace usage.
+Lihat `docs/development/dashboard.md` di root repositori untuk inventaris bagian templat yang dipertahankan/dihapus, serta `pnpm-workspace.yaml` untuk aturan workspace.
