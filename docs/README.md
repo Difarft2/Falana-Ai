@@ -1,42 +1,34 @@
-# FALA Documentation
+# Indeks Dokumentasi FALA
 
-This directory is the public documentation index for Falana AI. It describes the current
-implementation, architecture boundaries, development workflow, security controls, and
-known verification gaps. Keep credentials, personal data, and private local notes out of
-the repository.
+Direktori ini berisi dokumentasi publik Falana AI: implementasi saat ini, batas arsitektur, alur pengembangan, kontrol keamanan, keputusan teknis, dan celah validasi yang masih terbuka. Jangan menyimpan kredensial, data pribadi, atau catatan lokal privat di repositori.
 
-## Architecture
+## Arsitektur
 
-- [Architecture overview](architecture/overview.md) — system components, responsibilities,
-  trust boundaries, and current deployment scope.
-- [Core module boundaries](architecture/core-modules.md) — Go modular-monolith structure
-  and dependency rules.
-- [Stage 3 — System, API, and behavioral contracts](architecture/STAGE-3-SYSTEM-API-BEHAVIORAL-CONTRACTS.md)
-  — component contracts, API boundaries, owner/security behavior, and companion rules.
-- [Stage 4 — Domain and data architecture](architecture/STAGE-4-DOMAIN-DATA-ARCHITECTURE.md)
-  — domain ownership, logical entities, relationships, and persistence boundaries.
+- [Gambaran arsitektur](architecture/overview.md) — komponen sistem, tanggung jawab, batas kepercayaan, dan cakupan penerapan saat ini.
+- [Batas modul Core](architecture/core-modules.md) — struktur Modular Monolith Go dan aturan dependensi.
+- [Tahap 3 — Kontrak sistem, API, dan perilaku](architecture/STAGE-3-SYSTEM-API-BEHAVIORAL-CONTRACTS.md) — kontrak komponen, batas API, autentikasi pemilik, keamanan, dan aturan companion.
+- [Tahap 4 — Arsitektur domain dan data](architecture/STAGE-4-DOMAIN-DATA-ARCHITECTURE.md) — kepemilikan domain, entitas logis, relasi, dan batas persistensi.
 
-## Decisions
+## Keputusan arsitektur
 
-- [ADR 0001 — Modular monolith and local foundation](decisions/0001-modular-monolith-and-local-foundation.md)
-- [ADR 0002 — Dashboard template integration](decisions/0002-dashboard-template-integration.md)
+- [ADR 0001 — Modular Monolith dan fondasi lokal](decisions/0001-modular-monolith-and-local-foundation.md)
+- [ADR 0002 — Integrasi templat Dashboard](decisions/0002-dashboard-template-integration.md)
 
-## Development
+## Pengembangan
 
-- [Local development setup](development/setup.md)
-- [Implementation status](development/implementation-status.md) — implemented scope and
-  separate unit, integration, E2E, and live verification status.
-- [Dashboard template inventory](development/dashboard.md)
+- [Persiapan pengembangan lokal](development/setup.md)
+- [Status implementasi](development/implementation-status.md) — fitur yang sudah diterapkan dan status pengujian unit, integrasi, E2E, serta validasi langsung.
+- [Inventaris integrasi templat Dashboard](development/dashboard.md)
 
-## Security and audit
+## Keamanan dan audit
 
-- [Security baseline](security/security-baseline.md)
-- [Integration audit report](audit/integration-audit-report.md)
-- [Phase 1 audit](audit/phase-1-audit.md)
+- [Dasar keamanan](security/security-baseline.md)
+- [Laporan audit integrasi](audit/integration-audit-report.md)
+- [Audit fondasi Tahap 1](audit/phase-1-audit.md) — laporan historis; bukan gambaran kondisi kode terkini.
 
-## Documentation rules
+## Aturan dokumentasi
 
-- Keep implementation status factual and date/version-aware.
-- Label conceptual target models separately from tables that actually exist in migrations.
-- Do not describe planned platform adapters, deployment, or CI/CD as implemented.
-- Never commit `docs/PERSONALITY_SPEC.md`, credentials, personal data, or private local notes.
+- Catat status implementasi berdasarkan kode yang benar-benar tersedia, sertakan tanggal atau versi bila relevan.
+- Bedakan rancangan konseptual dari tabel yang benar-benar dibuat oleh migrasi.
+- Jangan menyebut adapter platform, deployment, atau CI/CD sebagai fitur yang sudah diterapkan jika belum tersedia.
+- Jangan memasukkan `docs/PERSONALITY_SPEC.md`, kredensial, data pribadi, atau catatan lokal privat ke repositori.
