@@ -1,8 +1,5 @@
-# FALA Contracts
+# Kontrak FALA
 
-Reserved for shared API and event contracts between the Go core, Python AI runtime,
-dashboard, and future platform adapters.
+Direktori ini disiapkan untuk kontrak API dan peristiwa bersama antara Go Core, Python AI Runtime, Dashboard, dan adapter platform di masa mendatang.
 
-No contracts are defined yet; do not add placeholder schemas or generated code until a
-real integration boundary requires them. When added, keep contracts versioned and free of
-credentials or environment-specific values.
+Belum ada kontrak yang didefinisikan. Jangan menambahkan skema placeholder atau kode hasil generate sebelum ada batas integrasi nyata yang membutuhkannya. Jika kontrak ditambahkan, beri versi dan jangan masukkan kredensial atau nilai yang khusus untuk lingkungan tertentu.
