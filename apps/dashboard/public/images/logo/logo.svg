@@ -1,0 +1,6 @@
+<svg width="154" height="32" viewBox="0 0 154 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="32" height="32" rx="8" fill="#465FFF"/>
+  <path d="M10 8h13v4.2h-8.4v3.1h7.1v4.1h-7.1V24H10V8Z" fill="white"/>
+  <text x="42" y="22.5" fill="#101828" font-family="Outfit, Arial, Helvetica, sans-serif" font-size="19" font-weight="700" letter-spacing="0.6">FALA</text>
+  <text x="98" y="22.5" fill="#465FFF" font-family="Outfit, Arial, Helvetica, sans-serif" font-size="14" font-weight="700" letter-spacing="0.5">AI</text>
+</svg>

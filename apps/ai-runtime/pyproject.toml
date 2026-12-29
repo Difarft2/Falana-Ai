@@ -1,0 +1,38 @@
+[project]
+name = "fala-ai-runtime"
+version = "0.1.0"
+description = "Falana AI runtime foundation (FastAPI)."
+readme = "README.md"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+  "fastapi>=0.170.1,<0.171.0",
+  "httpx>=0.29.0,<1.0.0",
+  "pydantic-settings>=2.16.4,<3.0.0",
+  "uvicorn>=0.58.0,<0.59.0",
+]
+
+[project.scripts]
+fala-ai-runtime = "fala_ai_runtime.main:run"
+
+[dependency-groups]
+dev = [
+  "pytest>=9.2.0,<10.0.0",
+  "ruff>=0.17.8,<0.18.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fala_ai_runtime"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

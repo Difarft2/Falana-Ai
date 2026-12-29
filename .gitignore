@@ -1,0 +1,52 @@
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+logs/
+
+# Go build artifacts
+*.exe
+*.test
+*.out
+*.bin
+/apps/core/fala
+/apps/core/fala-core
+/apps/core/fala-migrate
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# JavaScript/TypeScript dependencies and generated output
+node_modules/
+.pnpm-store/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+apps/dashboard/.vite/
+apps/dashboard/dist/
+apps/dashboard/.output/
+
+# Go/Python tool caches if created locally
+.tmp/
+.cache/
+
+# Local/private personality specification
+docs/PERSONALITY_SPEC.md
+!docs/PERSONALITY_SPEC.example.md
+
+# Editors and operating systems
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

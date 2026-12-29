@@ -1,0 +1,1 @@
+-- Initial FALA database baseline has no schema objects to revert.
