@@ -1,20 +1,20 @@
-# Security Policy
+# Kebijakan Keamanan
 
-## Sensitive information
+## Informasi sensitif
 
-This is a public repository. Never commit or publish:
+Repositori ini bersifat publik. Jangan pernah melakukan commit atau memublikasikan:
 
-- Passwords, database credentials, API keys, access tokens, private keys, or signing material.
-- Real `.env` files or production/staging configuration values.
-- PINs, PIN hashes, authentication secrets, session material, or personal data.
-- Private local specifications or notes that are not explicitly approved for publication.
+- Kata sandi, kredensial basis data, kunci API, token akses, kunci privat, atau materi penandatanganan.
+- Berkas `.env` asli atau nilai konfigurasi produksi/staging.
+- PIN, hash PIN, rahasia autentikasi, materi sesi, atau data pribadi.
+- Spesifikasi lokal privat atau catatan yang belum secara eksplisit disetujui untuk dipublikasikan.
 
-Use local ignored environment files. If a safe configuration template is required, use placeholder values only (for example, `.env.example`). Treat a secret committed by mistake as compromised: revoke or rotate it immediately; deleting the file or rewriting Git history does not make the credential safe again.
+Gunakan berkas lingkungan lokal yang diabaikan Git. Jika membutuhkan templat konfigurasi yang aman, gunakan nilai contoh saja (misalnya di `.env.example`). Anggap rahasia yang tidak sengaja ter-commit sebagai rahasia yang sudah bocor: cabut atau rotasi segera. Menghapus berkas atau menulis ulang riwayat Git tidak membuat kredensial tersebut aman kembali.
 
-## Reporting a vulnerability
+## Pelaporan kerentanan
 
-Please do not disclose exploitable vulnerabilities, credentials, or personal data in public issues or pull requests.
+Jangan mengungkap kerentanan yang dapat dieksploitasi, kredensial, atau data pribadi melalui issue atau Pull Request publik.
 
-Report security concerns privately through GitHub's **Report a vulnerability** option in the repository's Security tab (private vulnerability reporting), if available. Include the affected component, impact, reproduction details, and any suggested mitigation. If private reporting is unavailable, contact the repository owner privately through a trusted channel and avoid posting exploit details publicly.
+Laporkan masalah keamanan secara privat melalui opsi **Report a vulnerability** pada tab Security repositori di GitHub (pelaporan kerentanan privat), jika tersedia. Sertakan komponen terdampak, dampak, detail reproduksi, dan mitigasi yang disarankan. Jika pelaporan privat tidak tersedia, hubungi pemilik repositori melalui kanal privat tepercaya dan hindari memublikasikan detail eksploitasi.
 
-We will acknowledge reports as soon as reasonably possible and coordinate remediation before public disclosure.
+Laporan akan ditanggapi sesegera mungkin secara wajar dan penanganan akan dikoordinasikan sebelum pengungkapan publik.
