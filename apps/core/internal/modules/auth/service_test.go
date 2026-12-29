@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 )
@@ -71,6 +72,44 @@ func TestLockoutAndExpiry(t *testing.T) {
 	now = now.Add(PINLifetime + time.Hour)
 	if _, err := svc.Login(ctx, "correct-horse"); !errors.Is(err, ErrExpired) {
 		t.Fatalf("expected expired PIN, got %v", err)
+	}
+}
+
+func TestConcurrentFailureUpdatesAreAtomic(t *testing.T) {
+	ctx := context.Background()
+	repo := NewMemoryRepository()
+	svc := NewService(repo, time.Hour)
+	if _, err := svc.Setup(ctx, "correct-horse"); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+
+	const attempts = 16
+	deadline := time.Now().Add(LockDuration)
+	var wg sync.WaitGroup
+	errs := make(chan error, attempts)
+	for i := 0; i < attempts; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			errs <- repo.UpdateFailures(ctx, 1, 1, &deadline)
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("record concurrent failure: %v", err)
+		}
+	}
+	creds, err := repo.GetCredentials(ctx)
+	if err != nil {
+		t.Fatalf("get credentials: %v", err)
+	}
+	if creds.Failures != attempts {
+		t.Fatalf("expected %d atomic failures, got %d", attempts, creds.Failures)
+	}
+	if creds.LockUntil == nil {
+		t.Fatal("expected lock deadline after threshold")
 	}
 }
 
