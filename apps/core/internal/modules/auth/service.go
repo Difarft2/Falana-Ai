@@ -168,9 +168,11 @@ func (s *Service) Login(ctx context.Context, pin string) (string, error) {
 		return "", ErrLocked
 	}
 	if creds.LockUntil != nil && !now.Before(*creds.LockUntil) {
+		if err := s.repo.UpdateFailures(ctx, creds.ID, 0, nil); err != nil {
+			return "", fmt.Errorf("reset expired PIN lockout: %w", err)
+		}
 		creds.LockUntil = nil
 		creds.Failures = 0
-		_ = s.repo.UpdateFailures(ctx, creds.ID, 0, nil)
 	}
 	if creds.ExpiresAt != nil && now.After(*creds.ExpiresAt) {
 		return "", ErrExpired
@@ -178,14 +180,15 @@ func (s *Service) Login(ctx context.Context, pin string) (string, error) {
 
 	if !VerifyPIN(pin, creds.Salt, creds.Hash) {
 		failures := creds.Failures + 1
-		var lockUntil *time.Time
+		// The repository increments failures atomically. Pass a lock deadline
+		// on every failed attempt; persistence applies it only at the threshold.
+		lockUntil := now.Add(LockDuration)
+		if err := s.repo.UpdateFailures(ctx, creds.ID, failures, &lockUntil); err != nil {
+			return "", fmt.Errorf("record failed PIN attempt: %w", err)
+		}
 		if failures >= creds.MaxFailures {
-			t := now.Add(LockDuration)
-			lockUntil = &t
-			_ = s.repo.UpdateFailures(ctx, creds.ID, failures, lockUntil)
 			return "", ErrLocked
 		}
-		_ = s.repo.UpdateFailures(ctx, creds.ID, failures, nil)
 		return "", ErrInvalidPIN
 	}
 
