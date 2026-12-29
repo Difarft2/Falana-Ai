@@ -1,82 +1,48 @@
-# Security Baseline
+# Dasar Keamanan
 
-## Secrets and environment configuration
+## Rahasia dan konfigurasi lingkungan
 
-- Never commit real credentials, API keys, tokens, private keys, database passwords, PINs
-  or PIN hashes, or personal data. The repository is public.
-- Local configuration belongs in ignored `.env` files. Commit only `.env.example` files
-  containing placeholders.
-- Go core configuration is read only from process environment variables (`FALA_*`); it
-  does not load `.env` automatically. Load an ignored local `.env` into the environment
-  (`set -a && . ./.env && set +a`) or export variables directly. Python runtime
-  configuration is read from `FALA_AI_RUNTIME_*` environment variables and an ignored
-  `apps/ai-runtime/.env` loaded by `pydantic-settings` (process environment takes
-  precedence). Database connection URLs are never logged; malformed-URL errors are reported
-  without echoing the connection string.
-- Use `\password` in `psql` to set the local application role password interactively rather
-  than placing it in shell history or documentation.
-- Treat any leaked secret as compromised and rotate it immediately.
+- Jangan pernah melakukan commit terhadap kredensial asli, kunci API, token, kunci privat, kata sandi basis data, PIN atau hash PIN, maupun data pribadi. Repositori ini bersifat publik.
+- Konfigurasi lokal disimpan dalam berkas `.env` yang diabaikan Git. Hanya berkas contoh `.env.example` dengan nilai pengganti yang boleh di-commit.
+- Konfigurasi Go Core hanya dibaca dari variabel lingkungan proses (`FALA_*)); Core tidak memuat `.env` secara otomatis. Muat berkas lokal ke lingkungan proses atau ekspor variabel secara langsung. Python Runtime membaca variabel `FALA_AI_RUNTIME_*` dan berkas `apps/ai-runtime/.env` yang dimuat oleh `pydantic-settings`; variabel proses memiliki prioritas lebih tinggi. URL koneksi basis data tidak boleh dicetak ke log.
+- Gunakan perintah interaktif `\password` di `psql` untuk mengatur kata sandi peran lokal, bukan menuliskannya di riwayat shell atau dokumentasi.
+- Anggap rahasia yang bocor sebagai rahasia yang telah dikompromikan dan segera rotasi nilainya.
 
-## Database
+## Basis data
 
-- Native PostgreSQL 18.7 is provided by the developer. The repository does not install or
-  reconfigure PostgreSQL and does not create clusters.
-- Only `apps/core` owns database connectivity and migrations. The AI runtime has no
-  PostgreSQL driver or access.
-- Use a dedicated non-superuser application role (documented placeholder: `fala_app`) and
-  database (`fala`). Do not use the `postgres` superuser for normal application access.
-- Migrations are embedded and applied explicitly via `go run ./cmd/fala-migrate`; schema
-  changes are new numbered up/down pairs and applied migrations are never edited.
-- PostgreSQL integration tests are opt-in (`-tags=integration`, `FALA_TEST_DATABASE_URL`)
-  and isolate each test in a unique schema that they create and drop. They must target a
-  development/testing database, never production, and must not alter server configuration.
+- PostgreSQL native disediakan oleh pengembang. Repositori tidak memasang PostgreSQL, menginisialisasi klaster, atau mengubah konfigurasi server.
+- Hanya `apps/core` yang memiliki koneksi basis data dan menjalankan migrasi. AI Runtime tidak memiliki driver PostgreSQL maupun akses ke basis data.
+- Gunakan peran aplikasi khusus non-superuser (contoh nama: `fala_app`) dan basis data khusus (contoh: `fala`). Jangan gunakan superuser `postgres` untuk koneksi aplikasi sehari-hari.
+- Migrasi SQL tertanam di aplikasi dan dijalankan secara eksplisit melalui `go run ./cmd/fala-migrate`. Perubahan skema harus berupa pasangan berkas migrasi bernomor naik/turun yang baru; migrasi yang sudah diterapkan tidak boleh diedit.
+- Pengujian integrasi PostgreSQL bersifat opsional (`-tags=integration`, `FALA_TEST_DATABASE_URL`) dan mengisolasi setiap pengujian dalam skema unik yang dibuat serta dihapus oleh pengujian tersebut. Gunakan hanya basis data pengembangan/pengujian, bukan produksi.
 
-## Provider and memory policy boundaries
+## Batas kebijakan penyedia dan memori
 
-- Provider policy stores only non-secret fields. Literal secret fields such as `api_key`
-  are rejected by strict request decoding in Core and by Python policy validation.
-- `api_key_env` must match `^FALA_PROVIDER_[A-Z0-9_]{1,48}$` in both Core and runtime,
-  preventing policy from resolving unrelated secrets such as the internal service token or
-  database URL.
-- `base_url` must be an `http(s)` URL with no embedded credentials, query string, or
-  fragment (maximum 500 characters).
-- Disabled providers remain listed for management but are excluded from Core routing and
-  never selected by the Python registry even when explicitly preferred.
-- Provider error messages and logs are sanitized: upstream response bodies, API keys,
-  authorization headers, and connection URLs are not exposed.
-- Permanent memory secrets are rejected. Implicit sensitive/restricted extractions require
-  owner approval and remain pending/unretrievable until then. Restricted memories require
-  explicit restricted-scope retrieval. Soft deletion hides memories while preserving
-  revision history.
+- Kebijakan penyedia hanya menyimpan metadata non-rahasia. Field rahasia literal seperti `api_key` ditolak oleh validasi permintaan Core dan validasi kebijakan Python.
+- `api_key_env` harus cocok dengan pola `^FALA_PROVIDER_[A-Z0-9_]{1,48}$` di Core dan Runtime agar kebijakan tidak dapat mengambil rahasia lain seperti token layanan internal atau URL basis data.
+- `base_url` harus berupa URL `http(s)` tanpa kredensial tertanam, query string, atau fragment, dengan panjang maksimum 500 karakter.
+- Penyedia yang dinonaktifkan tetap dapat ditampilkan untuk pengelolaan, tetapi tidak boleh dipilih oleh proses routing Core maupun registry Python.
+- Pesan kesalahan dan log penyedia harus disanitasi. Isi respons upstream, kunci API, header otorisasi, dan URL koneksi tidak boleh terekspos.
+- Rahasia permanen ditolak dari penyimpanan memori. Ekstraksi sensitif atau terbatas yang tidak diminta secara eksplisit harus menunggu persetujuan pemilik dan tetap berstatus tertunda. Memori sensitif wajib selalu menggunakan cakupan `restricted`; pengambilan memori terbatas hanya boleh dilakukan melalui jalur yang secara eksplisit mengizinkannya. Penghapusan lunak menyembunyikan memori dari pengambilan konteks sambil mempertahankan riwayat revisi.
 
-## Network defaults
+## Default jaringan
 
-- Core HTTP and AI runtime bind to `127.0.0.1` by default.
-- No reverse proxy, public exposure, or TLS termination is configured; do not expose these
-  development services publicly.
-- Owner API routes under `/api/v1` (except `/auth/status`, `/setup`, `/login`, `/logout`)
-  require an owner session cookie (HttpOnly, SameSite=Lax) or Bearer session token.
-- Internal core endpoints and Python runtime `/v1/*` endpoints require
-  `X-Internal-Service-Token` and fail closed when the token is unset.
-- `/healthz` and `/readyz` remain unauthenticated liveness/readiness endpoints and avoid
-  returning connection details or credentials.
+- Go Core dan AI Runtime secara default hanya mendengarkan pada `127.0.0.1`.
+- Tidak ada reverse proxy, akses publik, atau terminasi TLS yang dikonfigurasi. Jangan membuka layanan pengembangan ini ke internet.
+- Rute pemilik di bawah `/api/v1`, selain endpoint autentikasi/bootstrap dan kesehatan yang ditetapkan publik, memerlukan cookie sesi pemilik (`HttpOnly`, `SameSite=Lax`) atau token sesi Bearer.
+- Endpoint internal Core dan endpoint Python Runtime `/v1/*` memerlukan `X-Internal-Service-Token` dan menolak permintaan jika token kosong.
+- `/healthz` dan `/readyz` tidak memerlukan autentikasi serta tidak boleh mengembalikan detail koneksi atau kredensial.
 
-## Logging and error handling
+## Logging dan penanganan kesalahan
 
-- Both services produce structured logs (Go `log/slog` JSON; Python JSON formatter).
-- Python structured logging recursively redacts sensitive keys (authorization, token,
-  secret, password, pin, api_key, cookie, credential) and sensitive text patterns in
-  nested mappings and lists.
-- Avoid logging request bodies, credentials, tokens, or full connection strings.
-- Readiness check errors log only a generic status and error object; do not include
-  `FALA_DATABASE_URL` in errors or logs.
+- Kedua layanan menghasilkan log terstruktur (Go `log/slog` JSON dan formatter JSON Python).
+- Logging terstruktur Python menyamarkan kunci sensitif secara rekursif, termasuk pada mapping dan daftar bertingkat, serta pola teks yang memuat otorisasi, token, rahasia, kata sandi, PIN, kunci API, cookie, dan kredensial.
+- Hindari mencatat isi permintaan, kredensial, token, atau string koneksi lengkap.
+- Kesalahan readiness hanya mencatat status dan objek kesalahan generik; jangan sertakan `FALA_DATABASE_URL` dalam pesan kesalahan atau log.
 
-## Dependency and build hygiene
+## Kebersihan dependensi dan build
 
-- Use pnpm for JavaScript/TypeScript and `uv` with lockfiles for Python.
-- Keep lockfiles committed (`pnpm-lock.yaml`, `uv.lock`, `go.sum`) and review dependency
-  changes. Avoid prerelease/beta packages.
-- `.env`, virtual environments, `node_modules`, build output, logs, caches, and local
-  private specs are ignored by `.gitignore`.
-- No CI/CD pipelines, deployment automation, or secret-scanning workflows are added in this
-  foundation; these remain open items for the developer.
+- Gunakan pnpm untuk JavaScript/TypeScript dan `uv` beserta lockfile untuk Python.
+- Pertahankan lockfile (`pnpm-lock.yaml`, `uv.lock`, `go.sum`) dan tinjau perubahan dependensi. Hindari paket beta/prarilis tanpa alasan yang jelas.
+- Berkas `.env`, lingkungan virtual, `node_modules`, keluaran build, log, cache, dan spesifikasi lokal privat harus diabaikan oleh `.gitignore`.
+- Otomasi CI/CD, deployment, dan pemindaian rahasia belum menjadi bagian dari fondasi ini; semuanya masih merupakan pekerjaan terbuka.
