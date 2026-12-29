@@ -1,7 +1,5 @@
-# FALA Shared
+# Shared FALA
 
-Reserved for shared development utilities and types used across future JavaScript or
-TypeScript workspace packages.
+Direktori ini disiapkan untuk utilitas pengembangan dan tipe bersama yang kelak digunakan oleh beberapa paket JavaScript atau TypeScript.
 
-No shared package exists yet. Avoid creating placeholder or unused packages; add real code
-only when multiple consumers require it.
+Saat ini belum ada paket bersama yang diimplementasikan. Hindari membuat paket placeholder atau tidak terpakai; tambahkan kode nyata hanya ketika ada lebih dari satu konsumen yang membutuhkannya.
