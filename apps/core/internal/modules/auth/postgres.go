@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -48,14 +49,29 @@ func (r *PostgresRepository) SaveCredentials(ctx context.Context, salt, hash str
 		INSERT INTO owner_credentials (salt, hash, max_failures, expires_at, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, now(), now())`, salt, hash, maxFailures, expiresAt)
 	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return ErrAlreadyConfigured
+		}
 		return fmt.Errorf("save owner credentials: %w", err)
 	}
 	return nil
 }
 
 func (r *PostgresRepository) UpdateFailures(ctx context.Context, id int64, failures int, lockUntil *time.Time) error {
+	// A non-zero failures argument means "record one failed attempt", not
+	// "write this previously-read counter". PostgreSQL serializes row updates,
+	// preventing concurrent login failures from overwriting one another.
 	_, err := r.pool.Exec(ctx, `
-		UPDATE owner_credentials SET failures = $2, lock_until = $3, updated_at = now() WHERE id = $1`,
+		UPDATE owner_credentials
+		SET failures = CASE WHEN $2 = 0 THEN 0 ELSE failures + 1 END,
+		    lock_until = CASE
+		        WHEN $2 = 0 THEN NULL
+		        WHEN failures + 1 >= max_failures THEN $3
+		        ELSE NULL
+		    END,
+		    updated_at = now()
+		WHERE id = $1`,
 		id, failures, lockUntil)
 	if err != nil {
 		return fmt.Errorf("update owner PIN failures: %w", err)
