@@ -1,180 +1,80 @@
-# AGENTS.md — Falana AI (FALA)
+# AGENTS.md — Panduan Agen dan Kontributor Falana AI
 
-Project rules for coding agents and contributors. Read this file before changing code,
-dependencies, infrastructure, configuration, or documentation.
+Baca dokumen ini sebelum mengubah kode, dependensi, infrastruktur, konfigurasi, atau dokumentasi.
 
-## Project identity and current status
+## 1. Identitas dan keadaan proyek
 
-Falana AI (FALA) is a personal AI companion: **Friend First, Assistant Second**. The
-repository contains an implemented foundation covering Phases 2–8 and hardening work,
-not merely empty scaffolding. Do not describe implemented features as planned, and do
-not describe unverified live-environment behavior as production-verified.
+Falana AI (FALA) adalah **AI companion pribadi** dengan filosofi **Friend First, Assistant Second**. Tujuannya membangun sistem yang mengelola identitas, kepribadian, memori, perilaku, dan interaksi Fala secara konsisten.
 
-Current implementation:
-- Go Core modular monolith: owner authentication, policy, orchestration, domain modules,
-  PostgreSQL persistence adapters/migrations, background task processing, and HTTP APIs.
-- Python AI Runtime: provider routing, model integration, personality/behavior context,
-  memory-candidate extraction, internal authentication, and structured redacted logging.
-- Vue dashboard: owner setup/sign-in and operational views for conversations, memories,
-  personality, behavior, providers, tasks, and system/audit information.
-- PostgreSQL: Core-owned persistence. Runtime and dashboard must not access it directly.
+Repositori telah memiliki implementasi fondasi dan kemampuan inti fase 2–8 beserta penguatan terkait. Jangan menyebut fitur yang sudah diterapkan sebagai rencana. Jangan pula menyatakan perilaku lingkungan langsung yang belum diuji sebagai terverifikasi untuk produksi.
 
-Still outside the current implemented scope: external platform adapters (WhatsApp,
-Telegram, Discord), deployment automation, CI/CD, and live validation against an
-operator-provided PostgreSQL database or external model provider.
+Keadaan implementasi yang terdokumentasi:
+- Go Core modular monolith: autentikasi pemilik, kebijakan, orkestrasi, modul domain, adaptor/migrasi PostgreSQL, tugas latar belakang, dan HTTP API.
+- Python AI Runtime: perutean penyedia, integrasi model, konteks kepribadian/perilaku, ekstraksi kandidat memori, autentikasi internal, dan log terstruktur yang disamarkan.
+- Vue Dashboard: setup/masuk pemilik dan tampilan percakapan, memori, kepribadian, perilaku, penyedia, tugas, serta sistem/audit.
+- PostgreSQL: persistensi yang hanya dimiliki Core.
 
-## Architecture
+Di luar cakupan saat ini: adaptor WhatsApp/Telegram/Discord, otomatisasi deployment, CI/CD, serta verifikasi langsung PostgreSQL dan penyedia model eksternal yang memerlukan kredensial operator.
 
-- The agreed architecture is a **modular monolith**, not a microservices system.
-- `apps/core` (Go) is the central authority for owner identity, authorization, domain
-  policy, orchestration, task lifecycle, and PostgreSQL access.
-- `apps/ai-runtime` (Python) performs AI/runtime work and provider integration. It
-  receives only the non-secret provider policy it needs from Core, resolves API keys
-  from its own environment, and must never connect directly to PostgreSQL.
-- `apps/dashboard` is a UI client. It communicates with Core APIs and must not contain
-  domain policy or direct database access.
-- `apps/interfaces` is reserved for future platform adapters. Do not add an adapter
-  without a concrete, approved platform requirement.
-- `packages/contracts` and `packages/shared` are reserved for genuinely shared
-  contracts/utilities; avoid speculative placeholder packages.
-- Keep Core modules internally separated. Extract a component into another service only
-  when a demonstrated requirement justifies it and the owner approves it.
+## 2. Arsitektur
 
-### Core module boundaries
+- Arsitektur yang disepakati adalah **modular monolith**, bukan microservices.
+- `apps/core` (Go) menjadi otoritas identitas pemilik, otorisasi, kebijakan domain, orkestrasi, siklus tugas, dan akses PostgreSQL.
+- `apps/ai-runtime` (Python) menangani pemrosesan AI dan integrasi penyedia/model. Runtime hanya menerima kebijakan penyedia non-rahasia, mengambil kunci API dari environment sendiri, dan tidak boleh mengakses PostgreSQL.
+- `apps/dashboard` adalah klien UI API Core. Dashboard tidak memuat kebijakan domain atau akses basis data langsung.
+- `apps/interfaces` disiapkan untuk adaptor platform masa depan. Jangan menambah adaptor tanpa kebutuhan konkret dan persetujuan.
+- `packages/contracts` dan `packages/shared` hanya digunakan jika ada kebutuhan bersama yang nyata.
+- Pertahankan batas internal modul Core. Ekstraksi layanan memerlukan kebutuhan terbukti dan persetujuan pemilik.
 
-Implemented Core modules currently include:
-`auth`, `conversation`, `memory`, `personality`, `behavior`, `orchestration`,
-`tasks`, and `audit`. `internal/app` composes modules and exposes HTTP handlers.
-Modules must not import one another's private implementation; coordinate through explicit
-application interfaces or shared contracts.
+### Batas modul dan data
 
-### Data and trust boundaries
+Modul Core saat ini: `auth`, `conversation`, `memory`, `personality`, `behavior`, `orchestration`, `tasks`, dan `audit`. `internal/app` menggabungkan modul dan handler. Modul tidak boleh mengimpor implementasi privat modul lain.
 
-- PostgreSQL is owned exclusively by Core.
-- Runtime calls are authenticated with the internal service token. Fail closed when the
-  token is absent or invalid.
-- Owner-facing routes require owner authentication except for explicitly public
-  authentication/bootstrap and health endpoints.
-- Provider policy is non-secret. Never send API key values, owner PINs, session tokens,
-  database URLs, or other credentials to the Runtime as policy data.
-- Memory extraction is a proposal, not authorization to persist. Core applies memory
-  quality, sensitivity, scope, deduplication, approval, and deletion rules.
-- Proactive behavior and background tasks must respect explicit permissions, quiet hours,
-  cooldowns, limits, cancellation, and registered task handlers. Never add hidden
-  monitoring or unbounded autonomous execution.
+PostgreSQL hanya dimiliki Core. Panggilan Runtime memakai token layanan internal dan gagal tertutup jika token tidak ada/tidak valid. Rute pemilik memerlukan autentikasi kecuali endpoint bootstrap/auth dan health yang dibuka eksplisit. Kebijakan penyedia tidak boleh membawa kunci API, PIN, token sesi, URL basis data, atau kredensial lain. Ekstraksi memori hanya usulan; Core memutuskan kualitas, sensitivitas, cakupan, deduplikasi, persetujuan, dan penghapusan. Perilaku proaktif dan tugas wajib mengikuti izin, jam tenang, cooldown, batas frekuensi, pembatalan, serta handler terdaftar. Jangan menambahkan pemantauan tersembunyi atau eksekusi tanpa batas.
 
-## Directory responsibilities
+## 3. Tanggung jawab direktori
 
-| Path | Responsibility |
+| Jalur | Tanggung jawab |
 |---|---|
-| `apps/core` | Go HTTP API, policy/orchestration, domain modules, PostgreSQL and migrations |
-| `apps/ai-runtime` | Python FastAPI runtime and provider integrations; no database access |
-| `apps/dashboard` | Vue 3 + Vite + TypeScript + Tailwind CSS 4 owner dashboard |
-| `apps/interfaces` | Future platform adapters; currently reserved |
-| `packages/contracts` | Shared API/event contracts when needed |
-| `packages/shared` | Shared utilities/types when needed |
-| `infrastructure` | Local infrastructure notes and future deployment configuration |
-| `docs` | Architecture, decisions, setup, implementation status, audits, and security |
+| `apps/core` | Go API, kebijakan/orkestrasi, modul domain, PostgreSQL, migrasi |
+| `apps/ai-runtime` | Python FastAPI dan integrasi penyedia/model; tanpa akses basis data |
+| `apps/dashboard` | Dashboard pemilik Vue 3 + Vite + TypeScript + Tailwind CSS 4 |
+| `apps/interfaces` | Adaptor platform masa depan |
+| `packages/contracts` | Kontrak API/peristiwa bersama jika diperlukan |
+| `packages/shared` | Utilitas/tipe bersama jika diperlukan |
+| `infrastructure` | Catatan infrastruktur lokal dan deployment masa depan |
+| `docs` | Arsitektur, keputusan, setup, status, audit, keamanan |
 
-## Language and tooling conventions
+## 4. Bahasa dan aturan teknologi
 
-### Go (`apps/core`)
+### Go
+Ikuti toolchain/module repositori. Gunakan `cmd/` untuk entrypoint, `internal/` untuk paket privat, dan `migrations/` untuk pasangan SQL. Gunakan log JSON `log/slog`, konfigurasi environment, handler tipis, dan perakitan dependensi pada lapisan aplikasi. Validasi dengan `gofmt`, `go vet ./...`, `go test ./...`, dan `go build ./...`. Jangan mengubah migrasi yang telah diterapkan.
 
-- Follow the version pinned/declared by the repository's Go toolchain and module files.
-- Keep `cmd/` for executable entrypoints, `internal/` for private packages, and
-  `migrations/` for SQL migration pairs.
-- Use `log/slog` structured JSON logging and environment-based configuration.
-- Keep HTTP handlers thin; compose dependencies in the application/entrypoint layer.
-- Validate with `gofmt`, `go vet ./...`, `go test ./...`, and `go build ./...`.
-- Do not edit an applied migration. Add a new numbered up/down pair.
+### Python
+Gunakan `uv`, `pyproject.toml`, dan `uv.lock`. Jaga dependensi minimal. Gunakan type hints, Pydantic, dan log JSON. Validasi dengan `uv run pytest`, `uv run ruff check .`, dan `uv lock --check`. Jangan menambahkan driver PostgreSQL atau akses basis data langsung.
 
-### Python (`apps/ai-runtime`)
+### Vue/TypeScript
+Gunakan Vue 3 Composition API dengan `<script setup lang="ts">`, Vue Router, dan TypeScript ketat. Jangan ubah dashboard menjadi Nuxt. Gunakan token Tailwind CSS 4 dari `src/assets/main.css`. Ikuti properti logis RTL (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`) dan mode gelap. Komponen UI berada di `src/components/ui/`, pembungkus bersama di `src/components/common/`, layout di `src/components/layout/`. Pertahankan lisensi MIT dan atribusi TailAdmin. Validasi type-check, lint, dan build.
 
-- Use `uv`, `pyproject.toml`, and the committed `uv.lock`.
-- Keep dependencies minimal; do not add large ML frameworks without a concrete provider
-  or model requirement.
-- Use type hints, Pydantic configuration, and structured JSON logging.
-- Validate with `uv run pytest`, `uv run ruff check .`, and `uv lock --check`.
-- Never add a PostgreSQL driver or direct database access to this application.
+### JavaScript
+Gunakan **pnpm saja**, jangan npm/yarn. `pnpm-lock.yaml` root adalah lockfile utama. Hindari `package-lock.json`, `yarn.lock`, dependensi root yang tidak perlu, dan instalasi duplikat.
 
-### Vue / TypeScript (`apps/dashboard`)
+## 5. Keamanan
 
-- Use Vue 3 Composition API with `<script setup lang="ts">`, Vue Router, and strict
-  TypeScript. Do not convert the dashboard to Nuxt.
-- Use Tailwind CSS 4 tokens from `src/assets/main.css`; do not introduce a
-  `tailwind.config.js` unless the stack is deliberately changed.
-- Follow RTL/logical property conventions (`ms-`, `me-`, `ps-`, `pe-`, `start-`,
-  `end-`) and include dark-mode variants for styled elements.
-- Keep reusable primitives under `src/components/ui/`, shared wrappers under
-  `src/components/common/`, and layouts under `src/components/layout/`.
-- Preserve TailAdmin MIT license and attribution in `apps/dashboard/LICENSE`,
-  `apps/dashboard/README.md`, and relevant documentation.
-- Validate with `pnpm --dir apps/dashboard type-check`, `lint`, and `build`.
+Jangan commit kredensial, kata sandi basis data, kunci API, token, private key, PIN/hash PIN, materi sesi, atau data pribadi. Commit hanya template `.env.example`. Jangan cetak rahasia atau URL koneksi lengkap ke log/error. Bind layanan lokal ke loopback. Jangan mengubah konfigurasi PostgreSQL, membuat klaster lain, atau menambahkan container basis data. Rahasia yang bocor harus dirotasi; rewrite riwayat bukan mitigasi yang cukup. Pertahankan persetujuan pemilik dan cakupan terbatas untuk memori sensitif.
 
-### JavaScript package management
+## 6. Basis data dan migrasi
 
-- Use **pnpm exclusively**. Do not use npm or yarn to install dependencies.
-- Keep the root `pnpm-lock.yaml` authoritative. Do not commit `package-lock.json`
-  or `yarn.lock`.
-- Avoid unnecessary root dependencies and duplicated installations.
+PostgreSQL hanya dimiliki Core. Gunakan instalasi native yang telah tersedia. Migrasi memakai pasangan `NNNNNN_nama.up.sql` dan `NNNNNN_nama.down.sql` yang ditanam ke binary. Jalankan melalui runner dengan URL eksplisit. Jangan mengubah migrasi yang telah diterapkan atau menghapus/membuat ulang data/role/skema. Tes integrasi harus memakai basis data pengembangan/pengujian khusus dan skema terisolasi.
 
-## Security requirements
+## 7. Pengujian dan pelaporan
 
-- Never commit real credentials, database passwords, API keys, tokens, private keys,
-  owner PINs/PIN hashes, session material, or personal data.
-- Commit only sanitized `.env.example` templates. Real `.env` files remain local and
-  ignored by Git.
-- Never print secrets in logs, docs, errors, or test output. Do not log full database
-  connection URLs.
-- Bind local services to loopback by default. Do not expose development services publicly.
-- Do not modify PostgreSQL system configuration, create another cluster, or add a database
-  container as a shortcut.
-- Treat any committed secret as compromised and rotate it; do not attempt to solve a leak
-  solely by rewriting Git history.
-- Preserve owner approval and restricted-scope rules for sensitive memory operations.
+Tambahkan tes untuk perilaku yang diubah. Utamakan unit test tanpa layanan eksternal; tes live bersifat opt-in. Laporkan unit, integrasi, E2E, dan verifikasi lingkungan langsung secara terpisah. Tes live yang dilewati bukan bukti sukses. Periksa `git diff` untuk perubahan tak terkait, penghapusan, output build, dan rahasia. Jangan menyatakan siap produksi hanya karena build/unit test berhasil.
 
-## Database and migration conventions
+## 8. Alur Git
 
-- PostgreSQL is owned by `apps/core` only. Use the existing native PostgreSQL installation
-  described in setup documentation; do not create another cluster.
-- Migrations are SQL up/down pairs in `apps/core/migrations/` using
-  `NNNNNN_description.up.sql` and `NNNNNN_description.down.sql`.
-- Migrations are embedded in the Core binary. Apply them only with the documented migration
-  runner and an explicitly configured database URL.
-- Never edit an applied migration or drop/recreate an existing database, role, schema, or
-  user data as part of routine development.
-- PostgreSQL integration tests are opt-in and must use a dedicated development/testing
-  database; their harness must isolate its test schema.
+Gunakan cabang `feature/*` atau `docs/*` → `develop` → `staging` → `main`. Jangan push langsung ke cabang bersama, force-push, reset cabang bersama, atau menulis ulang riwayat. Jangan menghapus file tak terkait. Pertahankan `SECURITY.md` dan `.github/*` kecuali tugas memang mengubahnya. Buat commit hanya jika diizinkan secara eksplisit.
 
-## Testing and reporting
+## 9. Keputusan dan keselamatan
 
-- Add or update tests for changed behavior.
-- Prefer unit tests that do not require external services. Keep live PostgreSQL and external
-  provider smoke tests opt-in.
-- Report validation categories separately: unit tests, integration tests, E2E tests, and
-  live-environment verification. A skipped live test is not a passing live verification.
-- Review `git diff` for unrelated edits, accidental deletions, generated output, and
-  secrets before committing or opening a PR.
-- Do not claim production readiness solely because local unit/build checks pass.
-
-## Git and branch workflow
-
-- Use short-lived feature branches and reviewed PRs:
-  `feature/* -> develop -> staging -> main` (documentation branches may use
-  `docs/*`).
-- Do not push directly to `develop`, `staging`, or `main`; use reviewed pull requests.
-- Do not force-push, reset shared branches, rewrite history, or run destructive cleanup.
-- Do not delete unrelated files. Preserve governance files (`SECURITY.md`, `.github/*`)
-  unless the task explicitly changes them.
-- Commit only when the task explicitly authorizes a commit. Keep commits scoped and
-  descriptive.
-
-## Decision and safety rules
-
-- Do not introduce Redis, Kafka, Kubernetes, brokers, service meshes, or other speculative
-  infrastructure without a demonstrated requirement and explicit approval.
-- Ask before major architectural changes, new service boundaries, new infrastructure
-  dependencies, schema-destructive migrations, or framework/package-manager changes.
-- If documentation and implementation disagree, inspect the code and tests, then correct
-  the documentation; do not blindly follow stale statements.
-- Record unresolved decisions and missing prerequisites instead of guessing.
+Jangan menambahkan Redis, Kafka, Kubernetes, broker, service mesh, atau infrastruktur spekulatif tanpa kebutuhan nyata dan persetujuan. Minta persetujuan untuk perubahan arsitektur besar, layanan baru, infrastruktur, migrasi destruktif, atau pergantian framework/package manager. Jika dokumentasi berbeda dengan implementasi, periksa kode dan tes lalu perbaiki dokumentasi. Catat keputusan/prasyarat yang belum selesai; jangan menebak.

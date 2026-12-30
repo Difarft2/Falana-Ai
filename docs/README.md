@@ -1,42 +1,47 @@
-# FALA Documentation
+# Dokumentasi Falana AI
 
-This directory is the public documentation index for Falana AI. It describes the current
-implementation, architecture boundaries, development workflow, security controls, and
-known verification gaps. Keep credentials, personal data, and private local notes out of
-the repository.
+Dokumentasi ini menjelaskan tujuan produk, arsitektur, batas komponen, cara menjalankan FALA, status implementasi, keputusan desain, dan aturan keamanan.
 
-## Architecture
+FALA adalah AI companion pribadi dengan filosofi **Friend First, Assistant Second**. Seluruh dokumen harus membedakan fitur yang telah diterapkan, rancangan yang disepakati, dan pekerjaan yang masih direncanakan.
 
-- [Architecture overview](architecture/overview.md) — system components, responsibilities,
-  trust boundaries, and current deployment scope.
-- [Core module boundaries](architecture/core-modules.md) — Go modular-monolith structure
-  and dependency rules.
-- [Stage 3 — System, API, and behavioral contracts](architecture/STAGE-3-SYSTEM-API-BEHAVIORAL-CONTRACTS.md)
-  — component contracts, API boundaries, owner/security behavior, and companion rules.
-- [Stage 4 — Domain and data architecture](architecture/STAGE-4-DOMAIN-DATA-ARCHITECTURE.md)
-  — domain ownership, logical entities, relationships, and persistence boundaries.
+## Mulai dari sini
 
-## Decisions
+1. [README utama](../README.md) — tujuan dan gambaran proyek.
+2. [Gambaran Arsitektur](architecture/overview.md) — komponen dan alur komunikasi.
+3. [Status Implementasi](development/implementation-status.md) — fitur dan hasil validasinya.
+4. [Panduan Pengembangan Lokal](development/setup.md) — cara menjalankan layanan.
 
-- [ADR 0001 — Modular monolith and local foundation](decisions/0001-modular-monolith-and-local-foundation.md)
-- [ADR 0002 — Dashboard template integration](decisions/0002-dashboard-template-integration.md)
+## Arsitektur
 
-## Development
+- [Gambaran Arsitektur](architecture/overview.md) — tanggung jawab komponen dan batas kepercayaan.
+- [Batas Modul Core](architecture/core-modules.md) — struktur Go Core dan aturan dependensi.
+- [Stage 3 — Kontrak Sistem, API, dan Perilaku](architecture/STAGE-3-SYSTEM-API-BEHAVIORAL-CONTRACTS.md) — komunikasi, autentikasi, percakapan, memori, kepribadian, perilaku, dan tugas.
+- [Stage 4 — Arsitektur Domain dan Data](architecture/STAGE-4-DOMAIN-DATA-ARCHITECTURE.md) — kepemilikan domain, entitas logis, hubungan, dan persistensi.
 
-- [Local development setup](development/setup.md)
-- [Implementation status](development/implementation-status.md) — implemented scope and
-  separate unit, integration, E2E, and live verification status.
-- [Dashboard template inventory](development/dashboard.md)
+## Keputusan arsitektur
 
-## Security and audit
+- [ADR 0001 — Modular Monolith dan Fondasi Lokal](decisions/0001-modular-monolith-and-local-foundation.md).
+- [ADR 0002 — Integrasi Template Dashboard](decisions/0002-dashboard-template-integration.md).
 
-- [Security baseline](security/security-baseline.md)
-- [Integration audit report](audit/integration-audit-report.md)
-- [Phase 1 audit](audit/phase-1-audit.md)
+## Pengembangan
 
-## Documentation rules
+- [Panduan Pengembangan Lokal](development/setup.md).
+- [Status Implementasi](development/implementation-status.md).
+- [Integrasi Template Dashboard](development/dashboard.md).
 
-- Keep implementation status factual and date/version-aware.
-- Label conceptual target models separately from tables that actually exist in migrations.
-- Do not describe planned platform adapters, deployment, or CI/CD as implemented.
-- Never commit `docs/PERSONALITY_SPEC.md`, credentials, personal data, or private local notes.
+## Keamanan dan audit
+
+- [Baseline Keamanan](security/security-baseline.md).
+- [Kebijakan Keamanan](../SECURITY.md).
+- [Audit Integrasi dan Keamanan](audit/integration-audit-report.md) — laporan pada tanggal yang disebutkan di dalamnya.
+- [Audit Penyelarasan Fondasi Tahap 1](audit/phase-1-audit.md) — catatan historis, bukan status terkini.
+
+## Aturan pemeliharaan
+
+- Gunakan Bahasa Indonesia untuk penjelasan, judul, dan panduan. Nama teknologi, API, kode, variabel, serta istilah baku dapat tetap dalam bahasa aslinya.
+- Jangan menyatakan rancangan sebagai fitur yang sudah diterapkan.
+- Jangan menyebut tes yang dilewati sebagai tes berhasil.
+- Pisahkan hasil unit, integrasi, E2E, dan verifikasi langsung.
+- Jika dokumentasi berbeda dari kode dan tes, periksa implementasi lalu perbarui dokumentasi.
+- Tandai laporan lama sebagai historis.
+- Jangan memasukkan `docs/PERSONALITY_SPEC.md`, kredensial, data pribadi, atau catatan lokal privat ke repositori publik.

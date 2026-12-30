@@ -1,152 +1,98 @@
-# Implementation Status — Phases 2–8 and Phases A–E Closure
+# Status Implementasi FALA
 
-This document records what is implemented and exactly how it was validated. It separates
-unit, integration, E2E, live-environment verification, and pending external dependencies.
+Dokumen ini mencatat kemampuan yang telah diterapkan dan cara validasinya. Status dibagi menjadi pengujian unit, integrasi, E2E, verifikasi lingkungan langsung, dan ketergantungan eksternal.
 
-## Implemented
+> Fitur yang memiliki kode dan unit test belum tentu telah diuji pada PostgreSQL langsung atau penyedia model eksternal. Jangan menyamakan keduanya.
 
-### Phase 2 — AI orchestration & provider architecture
+## 1. Kemampuan yang telah diterapkan
 
-- Provider-agnostic Python runtime with `echo` and `openai_compatible` providers,
-  registry routing, explicit Core provider/model preferences, task routing policy,
-  bounded per-target retries with backoff, `Retry-After` handling capped by configuration,
-  and fallback reporting.
-- Core owns non-secret provider policy (`name`, `kind`, `base_url`, `api_key_env`, models,
-  enabled, priority) and AI task tracking with attempts and sanitized errors. Chat requests
-  carry current policy to the runtime, which validates it, rejects secrets/unknown fields,
-  excludes disabled providers from routing, and resolves API keys only from named
-  environment variables.
-- Provider policy validation in Go and Python restricts `api_key_env` to
-  `^FALA_PROVIDER_[A-Z0-9_]{1,48}$`, rejects embedded credentials/query/fragment in
-  `base_url`, and refuses literal secret fields.
-- Core→runtime internal HTTP contract uses `X-Internal-Service-Token` (constant-time
-  compare, fail-closed when unset) with request ID propagation.
+### Orkestrasi AI dan penyedia
+- Python Runtime menyediakan abstraksi penyedia `echo` dan `openai_compatible`.
+- Core mengelola kebijakan penyedia non-rahasia: nama, jenis, base URL, nama variabel environment kunci API, model, status aktif, dan prioritas.
+- Runtime memvalidasi kebijakan, menolak kolom rahasia/tidak dikenal, mengecualikan penyedia nonaktif, dan mengambil kunci API dari environment.
+- Perutean mendukung preferensi penyedia/model, retry terbatas, backoff, `Retry-After`, dan fallback.
+- Komunikasi Core–Runtime memakai `X-Internal-Service-Token`, pemeriksaan konstan waktu, fail-closed, dan propagasi request ID.
 
-### Phase 3 — Conversation lifecycle
+### Percakapan
+- Pembuatan, daftar, pengambilan, pengubahan nama, pengarsipan, penghapusan percakapan, dan penambahan pesan.
+- Alur chat menyimpan pesan pengguna, mengirim riwayat terbatas ke Runtime, menyimpan jawaban asisten beserta metadata penyedia/model/latensi/fallback, dan mencatat tugas AI.
+- Riwayat percakapan dipisahkan dari memori permanen dan konteks sementara.
 
-- Persistent conversations/messages with create, list, get, rename, archive, delete, and
-  message append.
-- Chat stores the user message, sends bounded history to the runtime, stores the assistant
-  message with provider/model latency and fallback metadata, and records AI task state.
-- Conversation history remains separate from permanent memory and temporary context.
+### Memori permanen
+- Core mengelola kategori, confidence, importance, sensitivitas, cakupan izin, revisi, relasi, expiry/maintenance, deduplikasi, dan penolakan rahasia.
+- Runtime hanya mengusulkan kandidat. Core memutuskan penyimpanan dari permintaan eksplisit atau pola jangka panjang berkeyakinan tinggi; maksimal tiga memori per giliran.
+- Kandidat sensitif/terbatas yang muncul implisit berstatus `pending` dan tidak tersedia pada pencarian normal sebelum disetujui.
+- Memori sensitif yang diminta eksplisit tetap memiliki cakupan terbatas.
+- Penghapusan bersifat lunak (`deleted`); revisi dan relasi dipertahankan.
+- Indeks unik parsial `idx_memories_active_pending_content_unique` pada migrasi `000004_memory_active_unique` mencegah duplikasi aktif/pending pada operasi bersamaan. Duplikasi API menjadi HTTP 409 `memory_duplicate`.
 
-### Phase 4 — Permanent memory engine
+### Identitas, kepribadian, dan perilaku
+- Identitas inti Fala (Fala, Personal AI Companion, Friend First Assistant Second) ditegakkan di Go dan Python. Perubahan field identitas terlindungi menghasilkan HTTP 422 `immutable_core_identity`.
+- Profil kepribadian adaptif berversi dengan validasi nada dan sifat 0–10 di Core; Runtime melakukan sanitasi dan pembatasan nilai kembali.
+- Profil perilaku berversi: `default`, `quiet`, `friendly`, dan `custom`.
+- Perilaku mencakup jam tenang, cooldown, batas proaktif harian, penolakan pemantauan tersembunyi, dan siklus pemicu.
 
-- Core memory service with categories, confidence, importance, sensitivity, permission
-  scopes, immutable revisions, relations, expiry/archive maintenance, duplicate detection,
-  and secret rejection.
-- Runtime proposes candidates only; Core decides persistence (explicit or high-confidence
-  durable categories, max 3/turn). Implicit sensitive/restricted candidates are `pending`
-  and excluded from retrieval until owner approval via
-  `POST /api/v1/memories/{id}/approve` or rejection via `/reject`.
-- Explicit sensitive memories remain active but restricted and require restricted-scope
-  retrieval. Soft delete (`deleted`) hides memories from retrieval/lists while preserving
-  revisions and relations.
-- Concurrency-safe dedupe covers `active` and `pending` memories via partial unique index
-  `idx_memories_active_pending_content_unique` (`000004_memory_active_unique`); API
-  create/update map duplicates to HTTP 409 `memory_duplicate`.
+### Dashboard
+- Klien API Vue menggunakan origin sama pada `/api/v1`.
+- Store autentikasi, penjaga rute, halaman setup PIN/masuk.
+- Tampilan overview, chat, memori (filter pending dan persetujuan/penolakan), kepribadian, perilaku, penyedia, tugas, dan sistem/audit.
+- Proxy Vite meneruskan `/api` ke `127.0.0.1:8080`; cookie sesi tetap HttpOnly.
+- Komponen TailAdmin mempertahankan properti logis RTL dan mode gelap.
 
-### Phase 5 — Personality & companion behavior
+### Tugas latar belakang
+- Antrean persisten dengan status `queued`, `scheduled`, `running`, `succeeded`, `failed`, dan `cancelled`.
+- Handler harus terdaftar sebelum tugas dibuat.
+- Mendukung pembatalan, retry/backoff, dan peristiwa siklus hidup.
+- Worker dikendalikan `FALA_TASK_WORKER_ENABLED`; timeout handler `FALA_TASK_TIMEOUT_SECONDS` (1–600 detik, bawaan 45).
+- Handler bawaan: `noop`, `memory_maintenance`, `proactive_check`.
 
-- Fixed core identity (Fala, Personal AI Companion, Friend First Assistant Second) enforced
-  in Go and Python; reserved-field updates return HTTP 422 `immutable_core_identity`.
-- Versioned adaptive profiles with tone and 0–10 trait validation in Core; Python sanitizes
-  and clamps again.
-- Versioned behavior profiles (`default`, `quiet`, `friendly`, `custom`), quiet hours,
-  cooldown, daily proactive limits, prohibited hidden-monitoring rejection, and trigger
-  lifecycle transitions.
+## 2. Status validasi
 
-### Phase 6 — Dashboard integration
+### Unit test dan pemeriksaan lokal
+- **Go:** `gofmt -l .` bersih, `go vet ./...`, `go test ./...`, dan `go build ./...` berhasil pada pemeriksaan terakhir yang dilaporkan.
+- **Python:** `uv run pytest` — 66 passed, 1 skipped (live smoke test); `uv run ruff check .` dan `uv lock --check` berhasil.
+- **Dashboard:** `pnpm --dir apps/dashboard type-check`, `lint`, dan `build` berhasil.
 
-- Vue dashboard API client over same-origin `/api/v1`, owner auth store, router guard,
-  sign-in/setup screens, and views for overview, conversations/chat, memories (pending
-  filter and approve/reject actions), personality, behavior, providers, tasks, and
-  system/audit.
-- Vite dev proxy forwards `/api` to `127.0.0.1:8080`; session cookie stays HttpOnly.
-- TailAdmin primitives preserved with logical RTL-aware properties and dark mode classes.
+Hasil ini adalah catatan pemeriksaan terakhir yang dilaporkan, bukan klaim bahwa tes dijalankan ulang pada setiap perubahan dokumentasi.
 
-### Phase 7 — Background tasks
+### Integrasi PostgreSQL
+Harness integrasi telah dibuat dan dapat diperiksa melalui:
 
-- Persistent task queue with `queued`, `scheduled`, `running`, `succeeded`, `failed`,
-  `cancelled` statuses, cancellation requests, retries/backoff, and lifecycle events.
-- Task creation restricted to registered handler types for owner and internal endpoints;
-  cancellation events record the previous status. Polling worker uses
-  `FALA_TASK_WORKER_ENABLED`; handler execution timeout is
-  `FALA_TASK_TIMEOUT_SECONDS` (1–600, default 45).
-- Built-in handlers: `noop`, `memory_maintenance`, `proactive_check`.
+```bash
+cd apps/core
+go vet -tags=integration ./internal/integration
+```
 
-### Phase A–E hardening and closure
+Eksekusi PostgreSQL langsung **belum diverifikasi** pada pemeriksaan terakhir karena `FALA_TEST_DATABASE_URL` dan kredensial tidak tersedia. Harness membuat dan menghapus hanya skema acak miliknya dengan awalan `fala_it_*`.
 
-- **Phase A (PostgreSQL harness):** `database.MigrateSchema` applies embedded migrations in
-  a dedicated schema. `apps/core/internal/integration` (build tag `integration`,
-  `FALA_TEST_DATABASE_URL`) creates a unique schema per test, migrates it, and drops only
-  that schema. Tests cover app flow persistence across service rebuild (restart), memory
-  revisions/relations/approval/soft-delete, transaction rollback, concurrent duplicate
-  memory prevention, concurrent task claiming, and auth lockout/session lifecycle.
-- **Phase B (OpenAI-compatible):** robust response parsing (text or content parts), usage
-  normalization, timeout/network/status error normalization, retry-after parsing/capping,
-  bounded retries, fallback, strict policy validation, and an opt-in live smoke test
-  (`apps/ai-runtime/tests/test_live_smoke.py`).
-- **Phase C (Memory quality):** tests for classification, secret rejection, question/transient
-  filtering, sensitive/restricted handling, pending approval/rejection, duplicates
-  (including concurrency), contextual/category retrieval, revisions, soft deletion, and
-  restart consistency. Runtime logging redaction now recursively covers nested lists.
-- **Phase D (Security review):** documented in `docs/audit/integration-audit-report.md` and
-  `docs/security/security-baseline.md`; tests cover provider secret/env validation,
-  disabled-provider exclusion, owner authorization across protected routes, internal token
-  fail-closed behavior, memory restricted scope/approval, audit events, and log redaction.
-- **Phase E (Integrated validation):** all checks listed below were run after the final
-  changes.
+```bash
+cd apps/core
+FALA_TEST_DATABASE_URL='postgres://fala_app:<password>@127.0.0.1:5432/fala_test?sslmode=disable' \
+go test -tags=integration ./internal/integration -v
+```
 
-## Validation status
+Gunakan basis data pengembangan/pengujian terpisah, bukan produksi.
 
-### Implemented
+### E2E
+Alur E2E dilaporkan berhasil menggunakan proses Python Runtime nyata dan HTTP API Core:
 
-All features and hardening items described above.
+```bash
+cd apps/core
+go test -tags=e2e ./internal/app -run TestE2EPhase8FlowWithRealRuntime -v
+```
 
-### Unit tested
+Cakupan mencakup setup PIN, kebijakan penyedia/penolakan rahasia, chat, ekstraksi dan pencarian memori, identitas/kepribadian, pemicu perilaku, tugas, revisi/relasi memori, dan simulasi restart dengan repositori in-memory bersama.
 
-- Go: `gofmt -l .` (clean), `go vet ./...`, `go test ./...`, `go build ./...` all pass.
-  Includes app/auth/memory/orchestration/personality/behavior/tasks/config/database/httpapi
-  unit tests and security tests.
-- Python: `uv run pytest` passes (66 passed, 1 skipped live smoke test), `uv run ruff check .`
-  passes, `uv lock --check` passes. Provider transport is tested with `httpx.MockTransport`
-  plus registry retry/fallback tests.
-- Dashboard: `pnpm --dir apps/dashboard type-check`, `lint`, and `build` pass.
+### Verifikasi langsung
+- Proses Runtime lokal digunakan dalam tes E2E; build/type-check/lint Dashboard dilaporkan berhasil.
+- **Persistensi PostgreSQL langsung belum diverifikasi** karena kredensial tidak tersedia.
+- **Pemanggilan penyedia LLM eksternal belum diverifikasi** karena endpoint dan kunci operator belum tersedia.
 
-### Integration tested
+## 3. Belum termasuk implementasi
 
-- PostgreSQL integration tests are implemented and compile (`go vet -tags=integration
-  ./internal/integration`), but execution is **skipped** in this environment because
-  `FALA_TEST_DATABASE_URL` is unset and no PostgreSQL credentials were available. The
-  harness was verified to skip cleanly under `go test -tags=integration ./internal/integration`.
-- Run when credentials exist:
-  `FALA_TEST_DATABASE_URL='postgres://.../fala_test?sslmode=disable' go test -tags=integration ./internal/integration -v`.
-  Use an isolated development/testing database; the harness creates/drops only its own
-  random `fala_it_*` schema.
+- Adaptor WhatsApp, Telegram, Discord.
+- Paket bersama yang benar-benar digunakan.
+- Deployment produksi, reverse proxy publik, dan CI/CD.
+- Uji live PostgreSQL dan uji live penyedia model membutuhkan kredensial dari operator.
 
-### E2E tested
-
-- `go test -tags=e2e ./internal/app -run TestE2EPhase8FlowWithRealRuntime -v` passes with
-  the real Python runtime process and Core HTTP API, covering setup PIN, provider policy
-  propagation/secret rejection, conversation chat, memory extraction/retrieval, personality
-  immutability/update, behavior triggers, tasks, memory revision/relation, and simulated
-  restart over shared in-memory repositories.
-
-### Live environment verified
-
-- Python runtime process runs locally (used by E2E) and dashboard build/type/lint complete.
-- No live PostgreSQL persistence run was performed (credentials unavailable).
-- No live external LLM provider call was performed (no operator-provided API key/endpoint).
-
-### Pending external dependency
-
-- **Live PostgreSQL integration:** requires an operator-provided development/testing database
-  role and `FALA_TEST_DATABASE_URL` (or local `.env` with `FALA_DATABASE_URL` for manual
-  migration checks). Do not use production or modify server configuration.
-- **Live OpenAI-compatible smoke test:** requires operator-provided endpoint, model, and
-  credential env var. Example:
-  `FALA_LIVE_PROVIDER_BASE_URL=... FALA_LIVE_PROVIDER_MODEL=... FALA_PROVIDER_LIVE_KEY=... uv run pytest tests/test_live_smoke.py -v`
-  (default key env name `FALA_PROVIDER_LIVE_KEY`, overridable via
-  `FALA_LIVE_PROVIDER_API_KEY_ENV`). The test never prints the credential.
-- **Platform adapters, shared packages, deployment/CI:** intentionally not implemented.
+Kesiapan produksi tidak dapat disimpulkan hanya dari build, unit test, atau E2E lokal.

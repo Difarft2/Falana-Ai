@@ -1,20 +1,25 @@
-# Security Policy
+# Kebijakan Keamanan
 
-## Sensitive information
+Repositori Falana AI bersifat publik. Keamanan data pemilik, kredensial, dan layanan FALA harus dijaga sejak pengembangan.
 
-This is a public repository. Never commit or publish:
+## Informasi yang tidak boleh dipublikasikan
 
-- Passwords, database credentials, API keys, access tokens, private keys, or signing material.
-- Real `.env` files or production/staging configuration values.
-- PINs, PIN hashes, authentication secrets, session material, or personal data.
-- Private local specifications or notes that are not explicitly approved for publication.
+Jangan commit atau menerbitkan:
+- Kata sandi, kredensial basis data, kunci API, token akses, private key, atau materi penandatanganan.
+- Berkas `.env` asli atau konfigurasi produksi/staging yang berisi nilai rahasia.
+- PIN, hash PIN, rahasia autentikasi, materi sesi, atau data pribadi.
+- Spesifikasi lokal privat atau catatan yang belum disetujui untuk publikasi.
 
-Use local ignored environment files. If a safe configuration template is required, use placeholder values only (for example, `.env.example`). Treat a secret committed by mistake as compromised: revoke or rotate it immediately; deleting the file or rewriting Git history does not make the credential safe again.
+Gunakan berkas environment lokal yang diabaikan Git. Template konfigurasi harus memakai nilai contoh seperti `.env.example`.
 
-## Reporting a vulnerability
+Jika rahasia tidak sengaja terpublikasi, anggap telah bocor dan segera cabut atau rotasi. Menghapus file atau menulis ulang riwayat Git tidak membuat kredensial bocor menjadi aman kembali.
 
-Please do not disclose exploitable vulnerabilities, credentials, or personal data in public issues or pull requests.
+## Melaporkan kerentanan
 
-Report security concerns privately through GitHub's **Report a vulnerability** option in the repository's Security tab (private vulnerability reporting), if available. Include the affected component, impact, reproduction details, and any suggested mitigation. If private reporting is unavailable, contact the repository owner privately through a trusted channel and avoid posting exploit details publicly.
+Jangan mempublikasikan kerentanan yang dapat dieksploitasi, kredensial, atau data pribadi melalui issue atau pull request publik.
 
-We will acknowledge reports as soon as reasonably possible and coordinate remediation before public disclosure.
+Laporkan masalah secara privat melalui fitur **Report a vulnerability** pada tab Security repositori jika tersedia. Sertakan komponen terdampak, dampak, langkah reproduksi, dan saran mitigasi.
+
+Jika pelaporan privat tidak tersedia, hubungi pemilik repositori melalui jalur privat tepercaya. Hindari mengirim rincian eksploitasi di ruang publik.
+
+Laporan akan ditanggapi secepat yang wajar. Perbaikan dan koordinasi pengungkapan dilakukan sebelum rincian kerentanan dipublikasikan.
