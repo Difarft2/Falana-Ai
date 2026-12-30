@@ -1,39 +1,23 @@
-# ADR 0002 — Dashboard Template Integration
+# ADR 0002 — Integrasi Template Dashboard
 
-- Status: Accepted
-- Date: 2026-12-29
+- **Status:** Diterima
+- **Tanggal:** 29 Desember 2026
 
-## Context
+## Konteks
 
-FALA needs a reusable Vue 3 admin foundation with Tailwind CSS 4, theming, navigation,
-forms, tables, dialogs, and accessible primitives. TailAdmin provides an MIT-licensed Vue
-free template, but it includes demo business screens, fake data, npm scripts, and a
-`package-lock.json`.
+FALA membutuhkan fondasi dashboard Vue 3 dengan Tailwind CSS 4, tema, navigasi, formulir, tabel, dialog, dan komponen aksesibel. TailAdmin menyediakan template Vue gratis berlisensi MIT, tetapi menyertakan halaman demo, data palsu, skrip npm, dan `package-lock.json`.
 
-## Decision
+## Keputusan
 
-- Integrate the upstream TailAdmin Vue template
-  (`https://github.com/TailAdmin/vue-tailwind-admin-dashboard`) by copying source into
-  `apps/dashboard` without `.git` metadata or submodules.
-- Upstream inspected: commit `a1a5d44d5bf2ff2f3a97b93a44d28882e29547ce`, package version
-  `2.5.1` on `main` (no tagged GitHub releases were present).
-- Preserve `apps/dashboard/LICENSE` (MIT, Copyright 2026 TailAdmin) and attribution in
-  `apps/dashboard/README.md` and documentation.
-- Keep reusable UI primitives, layouts, navigation/sidebar, theme system, composables,
-  icons, forms, tables, dialogs, and shared wrappers.
-- Remove demo pages, fake business data, and unused example assets. Keep an empty
-  notification list and neutral workspace header instead of fictional users/notifications.
-- Replace TailAdmin branding with FALA logos/metadata while keeping attribution.
-- Convert dependency management to pnpm; remove `package-lock.json` and produce the
-  workspace-root `pnpm-lock.yaml`.
-- Remove dependencies verified as unused after demo-page removal (charting, calendar,
-  maps, date picker, Sass, unused Tailwind plugins, etc.).
+- Integrasikan sumber TailAdmin Vue dengan menyalin kode ke `apps/dashboard`, tanpa metadata `.git` atau submodule.
+- Sumber yang diperiksa: commit `a1a5d44d5bf2ff2f3a97b93a44d28882e29547ce`, versi `2.5.1` pada `main`; saat pemeriksaan belum ada rilis/tag GitHub.
+- Pertahankan `apps/dashboard/LICENSE` (MIT, Copyright 2026 TailAdmin) dan atribusi pada README serta dokumentasi.
+- Pertahankan komponen UI, layout, sidebar, navigasi, tema, composable, ikon, formulir, tabel, dialog, dan pembungkus bersama yang dapat digunakan ulang.
+- Hapus halaman demo, data palsu, dan aset contoh yang tidak diperlukan.
+- Ganti branding TailAdmin dengan identitas FALA tanpa menghapus atribusi lisensi.
+- Gunakan pnpm; hapus `package-lock.json` dan gunakan `pnpm-lock.yaml` pada root workspace.
+- Hapus dependensi yang terbukti tidak lagi digunakan setelah halaman demo dibuang.
 
-## Consequences
+## Konsekuensi
 
-- FALA gets a rich reusable UI foundation without demo clutter.
-- Some demo-only reusable compositions were removed with their screen folders; the
-  underlying `src/components/ui/**` primitives remain available.
-- Upstream template updates will require manual review when syncing UI primitives.
-- Version constraints from the template (e.g. Vite 6 / TypeScript 5.7) are retained for
-  compatibility and documented in `docs/development/dashboard.md`.
+FALA memperoleh fondasi UI tanpa konten demo. Sebagian komposisi demo ikut dihapus, sedangkan komponen dasar `src/components/ui/**` tetap tersedia. Pembaruan dari upstream harus ditinjau manual. Batas versi Vite 6 dan TypeScript 5.7 dipertahankan demi kompatibilitas template yang diperiksa dan dijelaskan di [dokumentasi dashboard](../development/dashboard.md).

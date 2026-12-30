@@ -1,60 +1,56 @@
-# Core Module Boundaries
+# Batas Modul Go Core
 
-`apps/core` is a modular monolith. Packages are organized so future domain modules can
-evolve independently without turning into separate services prematurely.
+## Tujuan
 
-## Current layout
+`apps/core` adalah modular monolith. Modul domain memiliki tanggung jawab yang jelas agar dapat dikembangkan secara terpisah tanpa memecah aplikasi menjadi banyak layanan terlalu dini.
+
+## Susunan direktori
 
 ```text
 apps/core/
 ├── cmd/
-│   ├── fala-core/       # HTTP server entrypoint and dependency wiring
-│   └── fala-migrate/    # Migration runner entrypoint
+│   ├── fala-core/       # Entry point server HTTP dan perakitan dependensi
+│   └── fala-migrate/    # Runner migrasi
 ├── internal/
-│   ├── config/          # Environment-based configuration
-│   ├── logging/         # slog JSON logger
-│   ├── database/        # pgx pool and golang-migrate runner
-│   ├── httpapi/         # Chi router, middleware, health/readiness handlers
-│   ├── idgen/           # ID generation helper
-│   ├── app/             # Application composition, HTTP handlers, chat flow
-│   └── modules/         # auth, conversation, memory, personality, behavior, orchestration, tasks, audit
-└── migrations/          # Embedded SQL migration files
+│   ├── config/          # Konfigurasi environment
+│   ├── logging/         # Logger JSON berbasis slog
+│   ├── database/        # Pool pgx dan golang-migrate
+│   ├── httpapi/         # Router Chi, middleware, health/readiness
+│   ├── idgen/           # Pembuat ID
+│   ├── app/             # Perakitan aplikasi, handler, alur chat
+│   └── modules/         # Modul domain
+└── migrations/          # Migrasi SQL yang ditanam ke binary
 ```
 
-## Dependency rules
+## Modul domain
 
-1. `cmd/*` wires configuration, logging, database, and HTTP layers. Keep wiring here, not
-   in package initializers.
-2. Platform packages (`config`, `logging`, `database`, `httpapi`) must not import future
-   domain modules.
-3. Future domain modules live under `internal/modules/<module-name>/`. A module may define
-   its domain types, service interfaces, and persistence adapters inside its own package.
-4. Modules must not import each other's internal implementation. Cross-module work is
-   coordinated through explicit application interfaces or shared contracts.
-5. Only the core owns PostgreSQL. The Python AI runtime must not import or depend on a
-   PostgreSQL driver; it uses explicit HTTP/contract interfaces to the core.
-6. Avoid `pkg/` or generic utility packages until a concrete shared need exists.
+- `auth`: PIN Argon2id, masa berlaku, lockout, sesi, otorisasi.
+- `conversation`: siklus hidup percakapan dan pesan.
+- `memory`: memori permanen, revisi, relasi, pencarian, kandidat, persetujuan.
+- `personality`: identitas inti dan profil adaptif berversi.
+- `behavior`: profil perilaku, jam tenang, kebijakan proaktif, pemicu.
+- `orchestration`: kebijakan penyedia, klien Runtime, tugas AI, percobaan.
+- `tasks`: antrean tugas, handler, retry, pembatalan, peristiwa.
+- `audit`: catatan keamanan dan perubahan penting bagi pemilik.
 
-## Implemented modules
+## Aturan dependensi
 
-- `auth`: Argon2id owner PIN, lockout, expiry, sessions.
-- `conversation`: conversations and messages.
-- `memory`: permanent memory engine with revisions, relations, retrieval, candidates.
-- `personality`: immutable core identity and versioned adaptive profiles.
-- `behavior`: profiles, quiet hours, proactive policy and trigger lifecycle.
-- `orchestration`: provider policy, runtime HTTP client, tracked AI tasks and attempts.
-- `tasks`: persistent background task queue, worker handlers, retries and events.
-- `audit`: owner-visible security and lifecycle events.
+1. `cmd/*` merakit konfigurasi, logger, basis data, dan lapisan HTTP; jangan tempatkan logika domain di sana.
+2. Paket infrastruktur (`config`, `logging`, `database`, `httpapi`) tidak boleh bergantung pada modul domain.
+3. Modul domain berada di `internal/modules/<nama-modul>/` dan mengelola tipe, antarmuka layanan, serta adaptor persistensinya.
+4. Modul tidak boleh mengimpor implementasi internal modul lain. Koordinasi lintas modul dilakukan melalui antarmuka aplikasi atau kontrak eksplisit.
+5. Hanya Core yang memiliki koneksi PostgreSQL. Runtime Python berkomunikasi melalui HTTP/kontrak.
+6. Jangan membuat paket utilitas generik atau `pkg/` sebelum ada kebutuhan bersama yang nyata.
 
-Each module keeps its own repository interface with PostgreSQL and in-memory adapters.
-`internal/app` composes modules and mounts HTTP handlers; modules do not import each other's
-internal implementation.
+## Persistensi dan migrasi
 
-## Health endpoints
+Setiap modul menggunakan antarmuka repositori dengan adaptor PostgreSQL dan/atau in-memory sesuai kebutuhan. `internal/app` menggabungkan layanan dan memasang handler HTTP.
 
-- `GET /healthz` — liveness; returns `200` when the process is serving and does not depend
-  on PostgreSQL configuration or connectivity.
-- `GET /readyz` — readiness; reports `503` with `database: "not_configured"` when
-  `FALA_DATABASE_URL` is unset, `503` with `database: "unavailable"` when configured but the
-  ping fails, and `200` with `database: "ok"` when healthy. A temporary startup ping
-  failure does not stop the HTTP server, so readiness can report recovery later.
+Migrasi berada di `apps/core/migrations/` dengan pasangan `NNNNNN_nama.up.sql` dan `NNNNNN_nama.down.sql`. Migrasi yang sudah diterapkan tidak boleh diedit; tambahkan migrasi baru.
+
+## Endpoint kesehatan
+
+- `GET /healthz`: liveness, mengembalikan 200 saat proses melayani permintaan dan tidak bergantung pada PostgreSQL.
+- `GET /readyz`: readiness. Mengembalikan 503 dengan `database: "not_configured"` jika `FALA_DATABASE_URL` kosong; 503 dengan `database: "unavailable"` jika basis data tidak dapat dihubungi; dan 200 dengan `database: "ok"` jika sehat.
+
+Kegagalan ping saat startup tidak harus menghentikan server; readiness dapat pulih saat dependensi tersedia kembali.

@@ -1,33 +1,22 @@
-# ADR 0001 — Modular Monolith and Local Foundation
+# ADR 0001 — Modular Monolith dan Fondasi Lokal
 
-- Status: Accepted
-- Date: 2026-12-29
+- **Status:** Diterima
+- **Tanggal:** 29 Desember 2026
 
-## Context
+## Konteks
 
-FALA needs a maintainable local foundation that allows an AI runtime to evolve alongside a
-central orchestrator without prematurely introducing distributed-system complexity.
+FALA membutuhkan fondasi lokal yang mudah dipelihara. Runtime AI perlu berkembang bersama orkestrator pusat tanpa memperkenalkan kompleksitas sistem terdistribusi terlalu dini.
 
-## Decision
+## Keputusan
 
-- Use a **modular monolith** centered on Go (`apps/core`) as the orchestrator, domain owner,
-  and sole PostgreSQL boundary.
-- Keep the AI layer in a separate Python process (`apps/ai-runtime`) for model/runtime
-  ecosystem compatibility, communicating through explicit contracts rather than sharing
-  database access.
-- Keep the dashboard as a static Vue 3 + Vite SPA (`apps/dashboard`) and retain TailAdmin
-  Vue UI primitives.
-- Use pnpm workspaces at the repository root for the dashboard and future JS/TS packages.
-- Use `uv` with a project-local Python 3.14 virtual environment for the AI runtime.
-- Use native PostgreSQL 18.7 for local development; do not add containers, Redis, Kafka,
-  Kubernetes, or other infrastructure without a demonstrated requirement.
-- Do not extract components into independent services until operational pressure justifies
-  it.
+- Gunakan **modular monolith** dengan Go (`apps/core`) sebagai orkestrator, pemilik domain, dan satu-satunya komponen yang mengakses PostgreSQL.
+- Tempatkan lapisan AI pada proses Python terpisah (`apps/ai-runtime`) untuk kompatibilitas ekosistem AI. Komunikasi dilakukan melalui kontrak eksplisit, bukan akses basis data bersama.
+- Gunakan dashboard Vue 3 + Vite berbentuk SPA (`apps/dashboard`) dan pertahankan komponen UI TailAdmin yang diperlukan.
+- Gunakan pnpm workspace pada root untuk dashboard dan paket JavaScript/TypeScript yang diperlukan.
+- Gunakan `uv` dengan virtual environment Python 3.14 lokal untuk Runtime.
+- Gunakan PostgreSQL 18.7 native untuk pengembangan lokal. Jangan menambahkan container, Redis, Kafka, Kubernetes, atau infrastruktur lain tanpa kebutuhan nyata.
+- Jangan memisahkan komponen menjadi layanan mandiri sebelum ada kebutuhan operasional yang membenarkannya.
 
-## Consequences
+## Konsekuensi
 
-- Simple local development: one Go process, one Python process, one static frontend, one
-  native database.
-- Future extraction is possible because boundaries are explicit, but no service discovery,
-  queueing, or distributed transactions are introduced now.
-- Deployment topology (containerization, reverse proxy, process supervision) remains open.
+Pengembangan lokal terdiri dari satu proses Go, satu proses Python, frontend statis, dan satu basis data native. Batas komponen memungkinkan pemisahan di masa depan, tetapi saat ini tidak memerlukan service discovery, broker, atau transaksi terdistribusi. Topologi deployment tetap menjadi keputusan terbuka.

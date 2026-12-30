@@ -1,29 +1,20 @@
-# Infrastructure
+# Infrastruktur FALA
 
-This directory is reserved for local infrastructure configuration and future deployment
-configuration.
+Direktori ini disiapkan untuk catatan infrastruktur lokal dan konfigurasi deployment di masa mendatang.
 
-## Current state
+## Keadaan saat ini
 
-- No Docker Compose stack, reverse proxy, or container definitions exist yet.
-- PostgreSQL 18.7 is installed natively by the developer and is not managed here.
-- The Go core, Python AI runtime, and Vue dashboard run directly on the local machine
-  during development.
-- Do not add Redis, Kafka, Kubernetes, or other infrastructure without a demonstrated
-  requirement and approval.
+- Belum ada Docker Compose, reverse proxy, atau definisi container.
+- PostgreSQL 18.7 dipasang secara native oleh pengembang dan tidak dikelola repositori ini.
+- Go Core, Python AI Runtime, dan Vue Dashboard dijalankan langsung pada mesin lokal.
+- Jangan menambahkan Redis, Kafka, Kubernetes, atau infrastruktur lain tanpa kebutuhan nyata dan persetujuan.
 
-## Local PostgreSQL notes
+## PostgreSQL lokal
 
-- Existing native service is used as-is; do not initialize another cluster or modify system
-  configuration.
-- The existence of a FALA role/database is not assumed. Documentation uses `fala_app` /
-  `fala` as non-superuser application role and database placeholders, and requires
-  verification by a PostgreSQL administrator before use.
-- See `docs/development/setup.md` for verification and creation SQL commands using
-  placeholders. Never commit real credentials; set passwords interactively with
-  `\password` and keep connection strings only in local ignored `.env` files.
+Gunakan layanan PostgreSQL native yang sudah ada. Jangan menginisialisasi klaster lain atau mengubah konfigurasi sistem. Jangan menganggap role/basis data FALA sudah tersedia.
 
-## Open decision
+Dokumentasi menggunakan `fala_app` sebagai contoh role non-superuser dan `fala` sebagai contoh basis data. Periksa keadaan aktual sebagai administrator sebelum membuat objek. Lihat [Panduan Pengembangan Lokal](../docs/development/setup.md). Jangan commit kredensial; atur kata sandi interaktif dengan `\\password` dan simpan URL koneksi hanya pada berkas `.env` lokal.
 
-The final deployment topology (for example, whether the services are later packaged into
-containers behind Nginx) is intentionally undecided at this foundation stage.
+## Keputusan terbuka
+
+Topologi deployment akhir—misalnya container di belakang Nginx—belum diputuskan. Jangan menganggapnya sebagai implementasi saat ini.
