@@ -1,75 +1,50 @@
 # Laporan Audit Integrasi dan Keamanan FALA
 
-**Tanggal:** 29 Desember 2026  
-**Branch sumber audit:** `develop`  
-**Branch perbaikan:** `fix/security-memory-auth-docs-id`  
-**Cakupan:** migrasi dan adapter PostgreSQL, integrasi penyedia AI, kualitas memori permanen, autentikasi pemilik, dan batas keamanan.
+- **Tanggal pemeriksaan:** 29 Desember 2026
+- **Cabang saat audit:** `feature/initial-local-foundation`
+- **Ruang lingkup:** migrasi/adaptor PostgreSQL, integrasi penyedia model, kualitas memori permanen, dan batas keamanan penyedia/memori.
 
-> Laporan ini memperbarui temuan audit sebelumnya. Temuan yang sudah diperbaiki pada branch perbaikan tetap dibedakan dari hal yang belum diverifikasi melalui pengujian langsung.
+> Ini adalah catatan audit pada tanggal tersebut. Gunakan [Status Implementasi](../development/implementation-status.md) untuk ringkasan status terkini. Laporan ini menggantikan audit fondasi lebih lama yang masih menjelaskan mekanisme scaffold yang telah berubah.
 
-## 1. Skema PostgreSQL dan adapter
+## 1. Skema PostgreSQL dan repositori
 
-- Migrasi SQL berada di `apps/core/migrations/` dan menggunakan pasangan berkas naik/turun.
-- Migrasi `000002` menjadi dasar percakapan dan pesan.
-- Migrasi `000003` menambahkan kredensial/sesi pemilik, kebijakan penyedia, tugas AI, memori/revisi/relasi, kepribadian/perilaku, tugas latar belakang, dan audit.
-- Migrasi `000004` menambahkan indeks unik parsial untuk mencegah konten memori aktif/tertunda yang sama.
-- Branch perbaikan menambahkan migrasi `000005_owner_credentials_singleton` untuk memastikan hanya ada satu baris kredensial pemilik.
-- Core tetap menjadi satu-satunya pemilik akses PostgreSQL; Python Runtime tidak memiliki driver PostgreSQL.
-- Adapter menggunakan antarmuka repository dengan implementasi PostgreSQL dan memori.
-- Pengujian integrasi menggunakan tag `integration` dan `FALA_TEST_DATABASE_URL`; setiap pengujian memakai skema terisolasi.
+- Migrasi SQL bernomor berada di `apps/core/migrations/`.
+- `000002_init` menjadi dasar percakapan/pesan.
+- `000003_phase2_7_platform` mencakup kredensial/sesi pemilik, kebijakan penyedia, tugas AI/percobaan, memori/revisi/relasi, kepribadian/perilaku, tugas latar belakang/peristiwa, dan audit.
+- `000004_memory_active_unique` menambahkan indeks unik parsial untuk konten ternormalisasi pada memori aktif dan pending.
+- Core satu-satunya pemilik PostgreSQL; Python Runtime tidak memiliki driver PostgreSQL.
+- Repositori menggunakan antarmuka dengan adaptor in-memory dan PostgreSQL. Perubahan memori dan revisinya dilakukan dalam transaksi.
+- Tes integrasi memakai build tag `integration` dan `FALA_TEST_DATABASE_URL`, dengan skema terisolasi per tes. Cakupan meliputi persistensi restart, rollback, konkurensi duplikasi/claim, dan siklus autentikasi. Eksekusi PostgreSQL langsung belum dilakukan saat audit karena kredensial tidak tersedia.
 
-## 2. Integrasi penyedia AI
+## 2. Integrasi penyedia model
 
-- Runtime menyediakan provider `echo` dan `openai_compatible`.
-- Penyedia kompatibel OpenAI mendukung autentikasi bearer melalui variabel lingkungan, normalisasi permintaan/respons, parsing teks atau content parts, dan normalisasi penggunaan token.
-- Permintaan dibatasi timeout dan percobaan ulang per target. Respons `Retry-After` dibaca dan dibatasi oleh konfigurasi.
-- Kegagalan yang dapat dicoba ulang mencakup timeout, gangguan transport, HTTP 408, 429, dan 5xx. Kesalahan autentikasi dan mayoritas 4xx tidak dicoba ulang.
-- Pesan kesalahan dinormalisasi dan disanitasi; isi respons upstream maupun kredensial tidak boleh bocor ke log.
-- Validasi kebijakan Go dan Python membatasi `api_key_env` ke pola `FALA_PROVIDER_...`, menolak field rahasia literal, dan menolak URL dasar yang mengandung kredensial, query, atau fragment.
-- Terdapat pengujian transport tiruan dan smoke test langsung opsional. Smoke test langsung belum dijalankan tanpa konfigurasi operator.
+- `openai_compatible` mendukung bearer auth dari environment, normalisasi payload, parsing teks/content-part, dan normalisasi usage.
+- Permintaan memiliki timeout dan retry terbatas. Status 429 menghormati `Retry-After` dengan batas konfigurasi.
+- Kegagalan yang dapat dicoba ulang: 408, 429, 5xx, transport/timeout, serta respons malformed/kosong. Error 401/403, 4xx lain, dan konfigurasi/kredensial yang hilang tidak dicoba ulang.
+- Error dinormalisasi menjadi kode `ProviderError` yang disanitasi. Fallback menuju penyedia/model aktif berikutnya dan mencatat metadata percobaan.
+- Validasi Go/Python membatasi `api_key_env` pada `^FALA_PROVIDER_[A-Z0-9_]{1,48}$`, menolak field rahasia literal dan kredensial/query/fragment di `base_url`, serta mengecualikan penyedia nonaktif.
+- Tes transport tiruan mencakup sukses, auth/4xx/5xx/timeout/network error, Retry-After, respons malformed/kosong, fallback, dan penolakan field rahasia. Uji live bersifat opt-in.
 
-## 3. Kualitas dan keamanan memori
+## 3. Kualitas memori
 
-- Runtime hanya mengusulkan kandidat; Runtime tidak menyimpan memori.
-- Core menerapkan pemeriksaan kategori, panjang, rahasia, keyakinan, batas penyimpanan per giliran, deduplikasi, dan provenance.
-- Kandidat sensitif/terbatas yang diekstrak tanpa permintaan eksplisit tetap berstatus `pending` sampai pemilik menyetujui.
-- Memori sensitif harus selalu menggunakan `permission_scope=restricted`. Branch perbaikan menegakkan aturan ini pada operasi buat dan ubah.
-- Pencarian normal juga mengecualikan baris dengan `sensitivity=sensitive`, sebagai pertahanan tambahan untuk data lama yang scope-nya tidak konsisten.
-- Pengambilan scope terbatas hanya tersedia ketika pemanggil secara eksplisit meminta `IncludeRestricted`; endpoint tersebut tetap berada dalam batas autentikasi pemilik.
-- Perubahan, persetujuan, dan penolakan membuat revisi. Penghapusan bersifat lunak dan mempertahankan riwayat.
-- Tes unit tambahan pada branch perbaikan mencakup pembuatan dan perubahan memori sensitif, serta data lama dengan scope tidak konsisten.
+- Ekstraksi Runtime mengusulkan permintaan ingat eksplisit atau pola jangka panjang berkeyakinan tinggi. Rahasia, pertanyaan, dan pernyataan sementara disaring.
+- Core memutuskan penyimpanan melalui pemeriksaan kategori, panjang, rahasia, confidence, batas tiga memori per giliran, deduplikasi aktif/pending, dan tautan sumber.
+- Konten sensitif ditandai `sensitive` dan `restricted`. Ekstraksi implisit sensitif/terbatas menunggu persetujuan pemilik.
+- Memori eksplisit pemilik dapat aktif tetapi tetap terbatas. Revisi dibuat untuk perubahan/persetujuan/penolakan; penghapusan lunak menyembunyikan memori dari pencarian aktif.
+- Tes unit mencakup ekstraksi, klasifikasi, penolakan rahasia, persetujuan pending, pencarian terbatas, duplikasi, penghapusan lunak, pencarian kontekstual, dan konsistensi restart.
 
-## 4. Autentikasi pemilik dan batas keamanan
+## 4. Batas keamanan
 
-Temuan awal:
-- Pemeriksaan jumlah kredensial sebelum insert tidak menjamin singleton ketika setup berjalan bersamaan.
-- Penghitung kegagalan login dapat kehilangan increment akibat pola baca-lalu-tulis.
-- Kesalahan penyimpanan kegagalan dan reset lockout sebelumnya diabaikan.
+- Rute API pemilik memerlukan sesi persisten berbasis basis data melalui cookie HttpOnly SameSite=Lax atau Bearer header. Logout mencabut sesi.
+- PIN memakai Argon2id, lockout lima kegagalan selama 30 menit, masa berlaku satu tahun, dan status lockout persisten.
+- Endpoint internal Core/Runtime memerlukan `X-Internal-Service-Token`, pemeriksaan konstan waktu, dan fail-closed.
+- Runtime `/healthz` publik; dokumentasi API dinonaktifkan secara default.
+- Operasi memori terlindungi autentikasi pemilik.
+- Audit mencatat autentikasi, siklus memori, perubahan penyedia, tindakan percakapan/tugas, dan perubahan penting lain.
+- Kedua layanan menghindari pencatatan body permintaan, kredensial, dan URL koneksi. Redaksi Python bekerja rekursif pada struktur bersarang.
 
-Perbaikan pada branch ini:
-- Indeks unik PostgreSQL pada ekspresi konstan membatasi tabel kredensial menjadi satu baris. Jika data lama berisi beberapa baris, migrasi gagal dengan aman dan meminta penanganan manual; tidak ada baris yang dihapus otomatis.
-- Pelanggaran unik dipetakan ke `ErrAlreadyConfigured`.
-- Update kegagalan login dilakukan sebagai increment atomik di basis data. Adapter memori melakukan operasi di bawah mutex.
-- Kesalahan persistensi kegagalan dan reset lockout sekarang menggagalkan proses login secara tertutup (fail-closed).
-- Tes unit konkurensi ditambahkan untuk adapter memori. Pengujian konkurensi PostgreSQL tetap memerlukan basis data pengujian langsung.
+## 5. Kesimpulan dan batas audit
 
-Batas keamanan lain:
-- Sesi pemilik disimpan sebagai hash token dan cookie browser menggunakan HttpOnly serta SameSite=Lax.
-- Endpoint internal Core/Runtime menggunakan `X-Internal-Service-Token` dengan pemeriksaan konstan dan fail-closed saat token kosong.
-- Log Python menyamarkan kunci dan teks sensitif secara rekursif.
-- Pengaturan `FALA_COOKIE_SECURE` masih perlu divalidasi secara wajib pada lingkungan produksi/HTTPS sebelum deployment eksternal.
-- Pemeriksaan readiness koneksi belum membuktikan bahwa seluruh migrasi yang diperlukan sudah diterapkan.
+Pada saat audit, fitur yang disebut memiliki implementasi, tes unit, dan E2E Runtime nyata. Tes integrasi PostgreSQL tersedia dan dapat dikompilasi, tetapi belum dijalankan terhadap PostgreSQL langsung. Integrasi penyedia eksternal diuji melalui transport tiruan; verifikasi live menunggu endpoint dan kunci dari operator.
 
-## 5. Hasil integrasi Dashboard dan Runtime
-
-- Dashboard memakai API same-origin `/api/v1`; Vite meneruskan `/api` ke Go Core saat pengembangan.
-- Rute autentikasi/setup, percakapan, memori, kepribadian, perilaku, penyedia, tugas, serta sistem/audit tersedia pada API Core dan dipakai oleh halaman Dashboard.
-- Core mengirim permintaan AI ke Python Runtime melalui HTTP internal dengan token layanan.
-- Pengujian E2E yang pernah dilaporkan menjalankan proses Python Runtime sungguhan, tetapi menggunakan repository Core dalam memori.
-- Pengujian browser Dashboard belum ditemukan. Karena itu, integrasi API tidak boleh disebut sebagai bukti bahwa alur browser lengkap telah tervalidasi.
-
-## 6. Kesimpulan
-
-Fondasi integrasi Core–Runtime–Dashboard sudah tersedia pada tingkat kode dan API. Branch perbaikan menutup dua temuan keamanan prioritas tinggi: scope memori sensitif dan konkurensi autentikasi PIN.
-
-FALA belum siap produksi. Validasi PostgreSQL langsung, pengujian browser, konfigurasi cookie produksi, CI, deployment, serta sejumlah fitur produk masih terbuka. Hasil tes sebelumnya tidak dianggap sebagai tes ulang atas perubahan pada branch ini.
+Laporan ini bukan sertifikasi keamanan independen dan bukan bukti kesiapan produksi.
