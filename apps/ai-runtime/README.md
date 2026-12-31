@@ -1,20 +1,24 @@
 # FALA AI Runtime
 
-Python FastAPI Runtime untuk pemrosesan permintaan AI Falana.
+## Peran
 
-## Fungsi saat ini
+AI Runtime adalah layanan Python untuk pemrosesan permintaan AI dan integrasi penyedia/model. Runtime berkomunikasi dengan Go Core melalui HTTP internal yang terautentikasi.
 
-- Dikelola menggunakan `uv` dengan lingkungan virtual lokal proyek (Python 3.14).
-- Membaca konfigurasi dari variabel lingkungan `FALA_AI_RUNTIME_*`. Saat dijalankan dari direktori ini, `pydantic-settings` juga memuat berkas `.env` lokal yang diabaikan Git; variabel lingkungan proses memiliki prioritas lebih tinggi. Lihat `.env.example`.
-- Menyediakan log terstruktur JSON dan endpoint pemeriksaan kesehatan `/healthz`.
-- Memiliki abstraksi penyedia AI, termasuk penyedia lokal `echo` dan penyedia kompatibel OpenAI (`openai_compatible`), beserta pemilihan rute, percobaan ulang terbatas, dan fallback.
-- Menerima kebijakan penyedia non-rahasia dari Core dan mengambil kunci API hanya dari nama variabel lingkungan yang diizinkan.
-- Tidak terhubung langsung ke PostgreSQL. Seluruh akses data persisten tetap menjadi tanggung jawab Go Core.
-- Endpoint internal memerlukan `X-Internal-Service-Token`; layanan menolak permintaan jika token internal tidak dikonfigurasi.
+Runtime bukan pemilik data FALA: tidak boleh terhubung langsung ke PostgreSQL, mengelola autentikasi pemilik, atau memutuskan penyimpanan memori permanen.
 
-## Batas tanggung jawab
+## Tanggung jawab
 
-Runtime memproses permintaan AI dan mengembalikan hasil atau kandidat memori. Runtime tidak menentukan kebijakan persistensi akhir, tidak mengelola autentikasi pemilik, dan tidak mengakses basis data Core.
+- Menyusun konteks dan permintaan untuk model AI.
+- Memilih penyedia/model berdasarkan kebijakan non-rahasia dari Core.
+- Mengambil kredensial penyedia dari environment Runtime.
+- Menjalankan inferensi dengan timeout, retry, dan fallback terbatas.
+- Menormalisasi hasil model dan error penyedia.
+- Mengusulkan kandidat memori; Core tetap memutuskan penyimpanan.
+- Menghasilkan log terstruktur dengan redaksi data sensitif.
+
+## Teknologi
+
+Python 3.14, FastAPI, Uvicorn, Pydantic Settings, HTTPX, dan `uv`.
 
 ## Menjalankan
 
@@ -26,4 +30,17 @@ uv run ruff check .
 uv run fala-ai-runtime
 ```
 
-Lihat [Panduan Pengembangan Lokal](../../docs/development/setup.md) untuk konfigurasi dan alur integrasi dengan Core.
+Konfigurasi memakai `FALA_AI_RUNTIME_*`. Jika dijalankan dari direktori ini, `pydantic-settings` juga memuat `.env` lokal yang diabaikan Git; environment proses lebih utama.
+
+## Autentikasi dan endpoint
+
+- `GET /healthz` tersedia untuk pemeriksaan kesehatan.
+- Endpoint `/v1/*` dan `/internal/*` memerlukan `X-Internal-Service-Token`.
+- Token harus cocok dengan `FALA_INTERNAL_SERVICE_TOKEN`; jika tidak tersedia, permintaan ditolak.
+- UI dokumentasi API dinonaktifkan secara default dan hanya diaktifkan melalui konfigurasi eksplisit.
+
+## Penyedia model dan rahasia
+
+Kebijakan penyedia dari Core tidak memuat nilai rahasia. Runtime mengambil kunci API melalui nama variabel environment tervalidasi dengan pola `FALA_PROVIDER_[A-Z0-9_]+`. Jangan menulis kunci API ke payload, konfigurasi yang dicommit, atau log.
+
+Lihat [Panduan Pengembangan Lokal](../../docs/development/setup.md), [Kontrak Stage 3](../../docs/architecture/STAGE-3-SYSTEM-API-BEHAVIORAL-CONTRACTS.md), dan [Status Implementasi](../../docs/development/implementation-status.md).
