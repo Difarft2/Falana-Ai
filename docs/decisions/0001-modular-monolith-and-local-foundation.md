@@ -5,20 +5,18 @@
 
 ## Konteks
 
-FALA membutuhkan fondasi lokal yang mudah dipelihara, sehingga AI Runtime dapat berkembang berdampingan dengan pusat orkestrasi tanpa memperkenalkan kompleksitas sistem terdistribusi terlalu dini.
+FALA membutuhkan fondasi lokal yang mudah dipelihara. Runtime AI perlu berkembang bersama orkestrator pusat tanpa memperkenalkan kompleksitas sistem terdistribusi terlalu dini.
 
 ## Keputusan
 
-- Gunakan **Modular Monolith** berpusat pada Go (`apps/core`) sebagai pusat orkestrasi, pemilik domain, dan satu-satunya komponen yang memiliki akses PostgreSQL.
-- Tempatkan lapisan AI pada proses Python terpisah (`apps/ai-runtime`) agar kompatibel dengan ekosistem model/AI. Komunikasi dilakukan melalui kontrak eksplisit, bukan dengan berbagi akses basis data.
-- Jadikan Dashboard sebagai SPA statis Vue 3 + Vite (`apps/dashboard`) dan pertahankan komponen UI TailAdmin Vue yang dapat digunakan ulang.
-- Gunakan pnpm workspace di akar repositori untuk Dashboard dan paket JavaScript/TypeScript mendatang.
-- Gunakan `uv` dengan lingkungan virtual Python 3.14 lokal proyek untuk AI Runtime.
-- Gunakan PostgreSQL native untuk pengembangan lokal. Jangan menambahkan container, Redis, Kafka, Kubernetes, atau infrastruktur lain tanpa kebutuhan yang terbukti.
-- Jangan memisahkan komponen menjadi layanan independen sebelum tekanan operasional benar-benar membutuhkannya.
+- Gunakan **modular monolith** dengan Go (`apps/core`) sebagai orkestrator, pemilik domain, dan satu-satunya komponen yang mengakses PostgreSQL.
+- Tempatkan lapisan AI pada proses Python terpisah (`apps/ai-runtime`) untuk kompatibilitas ekosistem AI. Komunikasi dilakukan melalui kontrak eksplisit, bukan akses basis data bersama.
+- Gunakan dashboard Vue 3 + Vite berbentuk SPA (`apps/dashboard`) dan pertahankan komponen UI TailAdmin yang diperlukan.
+- Gunakan pnpm workspace pada root untuk dashboard dan paket JavaScript/TypeScript yang diperlukan.
+- Gunakan `uv` dengan virtual environment Python 3.14 lokal untuk Runtime.
+- Gunakan PostgreSQL 18.7 native untuk pengembangan lokal. Jangan menambahkan container, Redis, Kafka, Kubernetes, atau infrastruktur lain tanpa kebutuhan nyata.
+- Jangan memisahkan komponen menjadi layanan mandiri sebelum ada kebutuhan operasional yang membenarkannya.
 
 ## Konsekuensi
 
-- Pengembangan lokal sederhana: satu proses Go, satu proses Python, satu frontend statis, dan satu basis data native.
-- Pemisahan layanan di masa depan tetap memungkinkan karena batas tanggung jawab sudah eksplisit, tetapi saat ini belum ada service discovery, sistem antrean terdistribusi, atau transaksi terdistribusi.
-- Topologi deployment (containerisasi, reverse proxy, dan pengelolaan proses) masih menjadi keputusan terbuka.
+Pengembangan lokal terdiri dari satu proses Go, satu proses Python, frontend statis, dan satu basis data native. Batas komponen memungkinkan pemisahan di masa depan, tetapi saat ini tidak memerlukan service discovery, broker, atau transaksi terdistribusi. Topologi deployment tetap menjadi keputusan terbuka.
