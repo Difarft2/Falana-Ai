@@ -1,71 +1,82 @@
-# Gambaran Arsitektur
+# Gambaran Arsitektur FALA
 
-## Arsitektur saat ini
+## 1. Ringkasan
 
-Falana AI menggunakan **Modular Monolith** dengan satu Go Core sebagai pusat kendali, Python AI Runtime yang berjalan sebagai proses terpisah, Vue Dashboard, dan PostgreSQL. Core memegang otoritas autentikasi pemilik, otorisasi, kebijakan domain, orkestrasi, siklus hidup tugas, dan persistensi. Runtime menangani pemrosesan AI serta integrasi penyedia/model. Dashboard adalah klien API Core, bukan tempat kedua untuk menerapkan aturan bisnis.
+Falana AI (FALA) adalah AI companion pribadi dengan filosofi **Friend First, Assistant Second**. Identitas, kepribadian, memori, dan perilaku Fala dikelola oleh sistem agar interaksi tetap konsisten, bukan hanya bergantung pada satu instruksi prompt.
+
+FALA menggunakan **modular monolith**: Go Core menjadi pusat kendali dan pemilik kebijakan domain; Python AI Runtime menangani pemrosesan AI dan integrasi model; Vue Dashboard menjadi antarmuka pemilik; PostgreSQL menjadi penyimpanan persisten.
+
+## 2. Diagram sistem
 
 ```text
 Pemilik
   |
   v
-Vue Dashboard ---- HTTP /api/v1 ----> Go Core (Modular Monolith)
-                                         |       |
-                                         |       +---- PostgreSQL
-                                         |
-                                         +---- HTTP internal terautentikasi ----> Python AI Runtime
-                                                                                     |
-                                                                                     +---- Penyedia model
+Vue Dashboard -- HTTP /api/v1 --> Go Core (modular monolith)
+                                  |-- autentikasi dan otorisasi pemilik
+                                  |-- kebijakan domain dan orkestrasi
+                                  |-- percakapan, memori, kepribadian, perilaku
+                                  |-- tugas latar belakang dan audit
+                                  |
+                                  +-- PostgreSQL (akses hanya melalui Core)
+                                  |
+                                  +-- HTTP internal terautentikasi --> Python AI Runtime
+                                                                         |-- susun prompt/konteks
+                                                                         |-- pilih penyedia/model
+                                                                         |-- inferensi dan normalisasi
+                                                                         |-- usulan kandidat memori
+                                                                         +-- Penyedia model AI
 ```
 
-Runtime tidak terhubung ke PostgreSQL. Kredensial penyedia model dibaca dari variabel lingkungan Runtime; Core hanya mengirim kebijakan penyedia yang tidak mengandung rahasia. Adapter platform pesan, misalnya WhatsApp, Telegram, atau Discord, belum termasuk implementasi saat ini.
-
-## Tanggung jawab komponen
+## 3. Tanggung jawab komponen
 
 | Komponen | Tanggung jawab | Batas |
 |---|---|---|
-| `apps/core` | Autentikasi pemilik, otorisasi, kebijakan, orkestrasi, modul domain, tugas latar belakang, API | Satu-satunya pemilik koneksi PostgreSQL dan migrasi |
-| `apps/ai-runtime` | Pemrosesan AI, pemilihan rute/fallback penyedia, konteks kepribadian/perilaku, ekstraksi kandidat memori | API internal terautentikasi; tanpa akses basis data |
-| `apps/dashboard` | Antarmuka pemilik untuk chat, memori, kepribadian, perilaku, penyedia, tugas, dan audit | Menggunakan API Core; tanpa akses langsung ke Runtime atau basis data |
-| PostgreSQL | Penyimpanan data aplikasi persisten | Hanya diakses oleh Core |
-| Penyedia model eksternal | Inferensi model | Kredensial berada di lingkungan Runtime |
+| `apps/core` | Autentikasi pemilik, otorisasi, kebijakan domain, orkestrasi, tugas, audit, API | Satu-satunya pemilik koneksi PostgreSQL |
+| `apps/ai-runtime` | Pemrosesan AI, perutean penyedia/model, konteks kepribadian/perilaku, kandidat memori | Tanpa akses basis data dan tanpa keputusan penyimpanan memori |
+| `apps/dashboard` | Antarmuka percakapan dan pengelolaan | Hanya memanggil API Core |
+| PostgreSQL | Data persisten | Diakses hanya oleh Core |
+| Penyedia model | Inferensi | Kredensial disimpan di environment Runtime |
 
-## Modul domain Core
+## 4. Mengapa Core dan Runtime dipisahkan?
 
-Go Core saat ini menyusun modul berikut di `apps/core/internal/modules`:
+Go Core memegang keputusan terkait keamanan, izin, dan data permanen. Python AI Runtime memanfaatkan ekosistem AI Python tanpa memindahkan otoritas domain atau akses basis data ke Runtime. Pemisahan proses ini tidak menjadikan FALA sistem microservices yang kompleks; Core tetap satu aplikasi modular.
 
-- `auth`: siklus hidup PIN pemilik, penguncian login, sesi, dan otorisasi.
-- `conversation`: siklus hidup percakapan dan pesan.
-- `memory`: memori permanen, kontrol kualitas, revisi, relasi, pengambilan konteks, dan persetujuan.
-- `personality`: identitas inti tetap dan profil adaptif berversi.
-- `behavior`: profil perilaku, izin, jam tenang, dan pemicu proaktif.
-- `orchestration`: kebijakan penyedia, klien Runtime, pencatatan tugas dan percobaan AI.
-- `tasks`: antrean tugas latar belakang, handler, percobaan ulang, permintaan pembatalan, dan peristiwa.
-- `audit`: catatan keamanan dan siklus hidup yang dapat dilihat pemilik.
+## 5. Modul domain Core
 
-Lihat [Batas Modul Core](core-modules.md) untuk aturan dependensi pada tingkat paket.
+Modul saat ini di `apps/core/internal/modules`:
 
-## Dasar teknologi
+- `auth`: PIN, sesi, masa berlaku, lockout, otorisasi.
+- `conversation`: percakapan dan pesan.
+- `memory`: memori permanen, revisi, relasi, pencarian, persetujuan.
+- `personality`: identitas inti dan profil adaptif.
+- `behavior`: profil perilaku, izin, jam tenang, pemicu proaktif.
+- `orchestration`: kebijakan penyedia, klien Runtime, tugas AI dan percobaan.
+- `tasks`: antrean tugas, handler, percobaan ulang, pembatalan, peristiwa.
+- `audit`: catatan keamanan dan perubahan penting.
 
-Versi yang didukung mengikuti berkas toolchain dan lockfile di repositori:
+Lihat [Batas Modul Core](core-modules.md).
 
-- Go: `apps/core/go.mod` dan konfigurasi toolchain.
-- Python: `apps/ai-runtime/.python-version`, `pyproject.toml`, dan `uv.lock`.
-- Dashboard: Vue 3, Vite, TypeScript, Tailwind CSS 4, dan workspace pnpm.
-- Basis data: PostgreSQL; repositori tidak memasang atau mengubah konfigurasi klaster basis data.
+## 6. Prinsip identitas dan perilaku Fala
 
-Gunakan lockfile yang di-commit sebagai sumber kebenaran, bukan menyalin nomor versi dari laporan lingkungan lama.
+- Identitas inti Fala tetap dan tidak dapat diganti melalui pembaruan profil biasa.
+- Kepribadian adaptif mengatur cara Fala mengekspresikan diri dalam rentang tervalidasi.
+- Memori permanen berbeda dari riwayat percakapan.
+- Runtime mengusulkan kandidat memori; Core memutuskan penyimpanannya.
+- Kepribadian mengatur **bagaimana Fala berbicara**; perilaku mengatur **kapan dan dalam kondisi apa Fala boleh bertindak atau memulai interaksi**.
+- Interaksi proaktif mengikuti izin, jam tenang, cooldown, dan batas frekuensi.
+- Pemantauan tersembunyi dan tindakan otonom tanpa batas tidak diperbolehkan.
 
-## Batas runtime dan keamanan
+## 7. Batas keamanan dan komunikasi
 
-- API Core untuk pemilik memerlukan sesi pemilik terautentikasi, kecuali endpoint bootstrap/autentikasi dan pemeriksaan kesehatan yang memang publik.
-- Komunikasi Core ke Runtime menggunakan token layanan internal dan menolak permintaan jika token tidak tersedia.
-- Runtime memvalidasi kebijakan penyedia yang tidak mengandung rahasia dan membaca kunci penyedia dari lingkungannya sendiri.
-- Ekstraksi memori menghasilkan kandidat. Core menerapkan kebijakan penyimpanan, sensitivitas, cakupan izin, pemeriksaan duplikasi, persetujuan pemilik, dan penghapusan lunak.
-- Perilaku proaktif wajib menghormati izin pemilik, jam tenang, jeda, dan batas frekuensi. Tugas latar belakang wajib memakai handler terdaftar dan batas eksekusi.
-- Log terstruktur wajib menyamarkan kredensial serta nilai sensitif.
+- API pemilik memerlukan sesi, kecuali rute bootstrap/autentikasi dan health yang dibuka secara eksplisit.
+- Komunikasi Core–Runtime memakai token layanan internal dan gagal tertutup jika token tidak tersedia/tidak valid.
+- Core hanya mengirim kebijakan penyedia non-rahasia. Runtime mengambil kunci API dari environment sendiri.
+- Data sensitif tidak boleh masuk log, error, atau metadata audit.
+- Dashboard bukan sumber keputusan otorisasi; Core tetap otoritatif.
 
-## Cakupan penerapan dan validasi
+## 8. Teknologi dan verifikasi
 
-Repositori saat ini berfokus pada pengembangan lokal. Belum tersedia topologi deployment produksi, reverse proxy publik, adapter platform, atau otomasi CI/CD. Status validasi lokal dan pemeriksaan langsung yang masih tertunda dicatat di [Status Implementasi](../development/implementation-status.md).
+Versi aktif mengikuti file toolchain dan lockfile: Go di `apps/core/go.mod`, Python di `.python-version`/`pyproject.toml`/`uv.lock`, Dashboard Vue/Vite/TypeScript/Tailwind CSS 4/pnpm, serta PostgreSQL.
 
-Keberhasilan pengujian unit atau proses build tidak boleh dianggap sebagai bukti bahwa PostgreSQL langsung, penyedia model eksternal, atau deployment produksi sudah tervalidasi.
+Repositori berfokus pada pengembangan lokal. Deployment produksi, reverse proxy publik, adaptor platform, dan CI/CD belum termasuk implementasi. Build atau unit test yang berhasil bukan bukti bahwa PostgreSQL langsung, penyedia model eksternal, atau deployment produksi telah teruji. Lihat [Status Implementasi](../development/implementation-status.md).
