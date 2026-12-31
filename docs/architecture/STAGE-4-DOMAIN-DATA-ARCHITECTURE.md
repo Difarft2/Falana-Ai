@@ -1,87 +1,55 @@
-# Tahap 4 — Arsitektur Domain dan Data
+# Stage 4 — Arsitektur Domain dan Data
 
-**Status:** Referensi arsitektur domain. Model logis di bawah membedakan persistensi yang sudah diterapkan dari entitas konseptual yang mungkin diperkenalkan nanti. Dokumen ini bukan spesifikasi migrasi basis data.
+**Status:** Acuan arsitektur domain/data. Model logis memisahkan persistensi yang sudah diterapkan dari konsep yang mungkin ditambahkan kemudian. Dokumen ini bukan spesifikasi migrasi basis data.
 
 ## 1. Prinsip kepemilikan
 
-- PostgreSQL merupakan penyimpanan persisten FALA.
-- Hanya Go Core yang memiliki koneksi basis data, migrasi, transaksi, dan repository.
-- Python Runtime boleh mengembalikan hasil inferensi dan kandidat memori, tetapi tidak boleh menyimpan state domain.
-- Dashboard dan adapter platform mendatang menggunakan API Core; keduanya tidak mengakses tabel secara langsung.
-- Modul domain memiliki catatan dan antarmuka repository masing-masing. Alur lintas domain dikoordinasikan oleh layanan aplikasi Core.
+- PostgreSQL adalah penyimpanan persisten FALA.
+- Hanya Go Core yang memiliki koneksi basis data, migrasi, transaksi, dan repositori.
+- Python Runtime mengembalikan hasil inferensi/kandidat memori, tetapi tidak menyimpan data domain.
+- Dashboard dan adaptor platform menggunakan API Core, bukan tabel secara langsung.
+- Modul domain memiliki data dan antarmuka repositori sendiri. Alur lintas domain dikoordinasikan layanan aplikasi Core.
 
 ## 2. Batas domain
 
-| Domain | Tanggung jawab | Catatan logis |
+| Domain | Tanggung jawab | Entitas logis |
 |---|---|---|
-| Pemilik dan autentikasi | Identitas pemilik tunggal, siklus PIN, sesi, penguncian | profil pemilik, kredensial pemilik, sesi autentikasi, peristiwa autentikasi |
-| Percakapan | Rangkaian dialog dan pesan berurutan | percakapan, pesan, lampiran |
-| Orkestrasi AI | Kebijakan penyedia, routing, pelacakan eksekusi | penyedia, model, tugas AI, percobaan eksekusi |
-| Memori permanen | Fakta/preferensi jangka panjang, provenance, scope, revisi | memori, sumber memori, relasi, revisi |
-| Kepribadian | Identitas tetap dan profil adaptif terkendali | profil kepribadian, versi |
-| Perilaku companion | Izin, mode perilaku, pemicu/pengiriman proaktif | profil perilaku, aturan, versi, pemicu, peristiwa, pengiriman |
-| Tugas latar belakang | Eksekusi tugas terdaftar dan siklus hidup | tugas latar belakang, peristiwa tugas |
-| Audit dan pengaturan | Jejak keamanan/audit dan pengaturan pemilik | peristiwa audit, pengaturan sistem |
+| Pemilik dan autentikasi | Identitas satu pemilik, PIN, sesi, lockout | profil pemilik, kredensial, sesi, peristiwa autentikasi |
+| Percakapan | Dialog dan pesan berurutan | percakapan, pesan, lampiran |
+| Orkestrasi AI | Kebijakan penyedia, perutean, pelacakan eksekusi | penyedia, model, tugas AI, percobaan |
+| Memori permanen | Fakta/preferensi jangka panjang, asal, cakupan, revisi | memori, sumber, relasi, revisi |
+| Kepribadian | Identitas tetap dan profil adaptif | profil dan versi kepribadian |
+| Perilaku pendamping | Izin, mode, pemicu/pengiriman proaktif | profil, aturan, versi, pemicu, peristiwa |
+| Tugas latar belakang | Eksekusi handler terdaftar | tugas dan peristiwa tugas |
+| Audit/pengaturan | Jejak audit dan pengaturan pemilik | peristiwa audit, pengaturan |
 
-Nama tabel pada tabel ini adalah label konseptual. Gunakan berkas migrasi dan kode repository aktual untuk mengetahui tabel fisik yang benar-benar tersedia pada revisi tertentu.
+Nama tersebut adalah label konseptual. Periksa migrasi dan kode repositori untuk memastikan tabel fisik yang tersedia pada revisi tertentu.
 
-## 3. Entitas inti dan relasi
+## 3. Entitas dan hubungan
 
 ### Pemilik dan autentikasi
-
-- Satu profil pemilik mewakili pemilik instalasi.
-- Kredensial pemilik dipisahkan dari profil agar materi autentikasi dapat dirotasi tanpa menulis ulang data identitas.
-- Sesi mewakili akses pemilik yang terautentikasi dan memiliki aturan kedaluwarsa/pencabutan eksplisit.
-- Peristiwa autentikasi mencatat hasil terkait keamanan, misalnya lockout dan siklus hidup sesi.
-
-Relasi konseptual: satu pemilik memiliki riwayat kredensial dan beberapa sesi; sesi dapat menghasilkan peristiwa audit/autentikasi.
+Satu profil mewakili pemilik instalasi. Kredensial dipisahkan agar dapat dirotasi tanpa mengubah profil. Sesi memiliki masa berlaku dan pencabutan. Peristiwa autentikasi mencatat hasil keamanan seperti lockout dan siklus sesi.
 
 ### Percakapan
-
-- Satu percakapan dimiliki oleh pemilik dan berisi pesan berurutan.
-- Setiap pesan memiliki peran, konten, waktu, dan metadata eksekusi opsional.
-- Penghapusan percakapan harus menjaga integritas referensial; pesan anak tidak boleh tertinggal tanpa induk.
-- Lampiran adalah entitas ekstensi/mendatang dan sebelum diimplementasikan harus memiliki kepemilikan, tipe, referensi penyimpanan, batas ukuran, serta kebijakan retensi yang eksplisit.
-
-Relasi konseptual: pemilik 1:N percakapan; percakapan 1:N pesan; pesan 1:N lampiran (jika persistensi lampiran sudah diterapkan).
+Percakapan dimiliki pemilik dan berisi pesan berurutan. Pesan memiliki peran, isi, waktu, dan metadata eksekusi opsional. Penghapusan harus menjaga integritas referensi. Lampiran adalah perluasan masa depan yang memerlukan kepemilikan, jenis, referensi penyimpanan, batas ukuran, dan retensi yang jelas.
 
 ### Orkestrasi AI
-
-- Konfigurasi penyedia hanya menyimpan metadata non-rahasia dan referensi nama variabel lingkungan untuk rahasia.
-- Pemilihan model dikendalikan kebijakan; penyedia nonaktif tidak boleh dipilih oleh routing.
-- Setiap tugas AI mewakili satu operasi logis; percobaan eksekusi mewakili percobaan pada penyedia/model dan hasil fallback.
-- Kunci API penyedia tetap berada di konfigurasi lingkungan Runtime dan tidak pernah disimpan sebagai catatan penyedia di Core.
-
-Relasi konseptual: penyedia 1:N model; alur percakapan/pesan dapat membuat tugas AI; tugas 1:N percobaan eksekusi.
+Konfigurasi penyedia hanya menyimpan metadata non-rahasia dan nama variabel environment untuk kunci. Penyedia nonaktif tidak boleh dipilih. Satu tugas AI mewakili operasi logis; percobaan mencatat upaya pada penyedia/model dan hasil fallback. Kunci API tetap berada di environment Runtime.
 
 ### Memori permanen
-
-- Memori merupakan kandidat jangka panjang yang diterima oleh kebijakan Core.
-- Catatan memori mencakup kategori, konten, keyakinan/kepentingan, sensitivitas, scope izin, status, dan timestamp siklus hidup sesuai skema saat ini.
-- Provenance/sumber menjelaskan asal memori.
-- Revisi mempertahankan perubahan dari waktu ke waktu; relasi menghubungkan memori yang saling terkait secara semantik.
-- Persetujuan tertunda adalah status siklus hidup, bukan batas kepercayaan terpisah. Catatan tertunda tidak boleh tersedia untuk pencarian biasa.
-- Penghapusan lunak menyembunyikan catatan dari pengambilan konteks aktif sambil mempertahankan riwayat.
-
-Relasi konseptual: memori 1:N revisi; memori N:M relasi memori; memori 1:N sumber. Kardinalitas relasi dan foreign key yang tepat ditentukan oleh migrasi.
+Memori adalah kandidat jangka panjang yang diterima berdasarkan kebijakan Core. Data dapat mencakup kategori, isi, confidence/importance, sensitivitas, cakupan izin, status, dan waktu siklus hidup sesuai skema aktual. Sumber menjelaskan asal memori; revisi mempertahankan riwayat; relasi menghubungkan memori terkait. Status pending tidak boleh tersedia untuk pencarian normal. Penghapusan lunak menyembunyikan catatan dari pencarian aktif.
 
 ### Kepribadian dan perilaku
+Identitas inti berbeda dari nilai adaptif. Profil/versi kepribadian menyimpan sifat yang disetujui dan riwayatnya. Profil/versi perilaku menyimpan mode interaksi serta izin proaktif. Pemicu dievaluasi berdasarkan kemampuan yang diizinkan, jam tenang, cooldown, dan batas frekuensi.
 
-- Identitas inti tetap terpisah dari nilai kepribadian adaptif.
-- Profil dan versi kepribadian menyimpan sifat adaptif yang disetujui serta riwayatnya.
-- Profil dan versi perilaku menyimpan mode interaksi serta izin proaktif.
-- Pemicu proaktif dievaluasi berdasarkan kemampuan eksplisit, jam tenang, cooldown, dan batas frekuensi; peristiwa serta pengiriman mencatat hasil siklus hidup.
-- Kepribadian mengatur cara Fala mengekspresikan diri; perilaku mengatur kapan dan bagaimana Fala boleh memulai atau melanjutkan interaksi. Kedua domain ini tidak boleh digabungkan.
+**Kepribadian mengatur cara Fala mengekspresikan diri. Perilaku mengatur kapan dan bagaimana Fala boleh memulai atau melanjutkan interaksi.** Kedua domain tidak boleh dilebur.
 
-### Tugas latar belakang dan audit
-
-- Tugas latar belakang hanya diterima untuk tipe handler yang sudah terdaftar.
-- Peristiwa tugas mencatat perubahan status, percobaan ulang, pembatalan, serta keberhasilan/kegagalan.
-- Peristiwa audit menangkap tindakan sensitif keamanan dan tindakan yang relevan bagi pemilik tanpa menyimpan rahasia atau konten pesan yang tidak diperlukan.
+### Tugas dan audit
+Tugas hanya diterima untuk jenis handler terdaftar. Peristiwa tugas mencatat status, retry, pembatalan, dan hasil. Audit menangkap tindakan sensitif tanpa menyimpan rahasia atau isi percakapan yang tidak diperlukan.
 
 ## 4. Model data logis
 
-Nama berikut merupakan inventaris konseptual, bukan jaminan bahwa setiap item sudah memiliki tabel fisik:
+Inventaris konseptual, bukan janji bahwa semua item sudah menjadi tabel fisik:
 
 ```text
 owner_profile
@@ -89,64 +57,42 @@ owner_profile
   ├── auth_sessions
   └── auth_events
 
-owner_profile
-  └── conversations
-        └── messages
-              └── message_attachments (mendatang/opsional)
+owner_profile -> conversations -> messages -> message_attachments (masa depan)
 
-AI providers
-  └── provider_models
-        └── AI execution policy
-              └── ai_tasks
-                    └── ai_execution_attempts
+providers -> provider_models -> ai_tasks -> ai_execution_attempts
 
 memories
   ├── memory_sources
   ├── memory_revisions
   └── memory_relations
 
-personality_profiles
-  └── personality_versions
-
-behavior_profiles
-  ├── behavior_versions
-  ├── behavior_rules
-  └── proactive_triggers
-        └── proactive_events
-              └── proactive_deliveries
-
-background_tasks
-  └── background_task_events
-
+personality_profiles -> personality_versions
+behavior_profiles -> behavior_versions / behavior_rules / proactive_triggers
+background_tasks -> background_task_events
 system_settings
 audit_events
 ```
 
-## 5. Aturan persistensi dan integritas
+## 5. Aturan integritas
 
-- Gunakan foreign key untuk catatan anak yang dimiliki domain dan tentukan perilaku penghapusannya secara sengaja.
-- Gunakan transaksi ketika satu operasi domain mengubah beberapa catatan yang saling terkait.
-- Tegakkan keunikan dan deduplikasi di basis data jika konkurensi dapat melanggar pemeriksaan yang hanya dilakukan di aplikasi.
-- Pisahkan revisi/riwayat dari proyeksi aktif saat auditabilitas diperlukan.
-- Gunakan field status dan timestamp eksplisit untuk transisi siklus hidup.
-- Jangan menyimpan rahasia di catatan penyedia, memori, payload tugas, peristiwa audit, atau log.
-- Gunakan indeks yang sesuai dengan pencarian berdasarkan pemilik, filter siklus hidup, pengurutan, dan pengambilan konteks.
-- Perlakukan migrasi yang sudah diterapkan sebagai tidak boleh diubah: tambahkan migrasi bernomor baru.
+- Gunakan foreign key untuk data anak dan tentukan perilaku penghapusan.
+- Gunakan transaksi saat satu operasi mengubah beberapa catatan terkait.
+- Tegakkan keunikan di basis data jika konkurensi dapat melewati pemeriksaan aplikasi.
+- Pisahkan riwayat/revisi dari tampilan aktif jika auditabilitas dibutuhkan.
+- Gunakan status dan waktu eksplisit untuk transisi siklus hidup.
+- Jangan simpan rahasia di catatan penyedia, memori, payload tugas, audit, atau log.
+- Buat indeks berdasarkan pencarian pemilik, filter siklus hidup, pengurutan, dan retrieval.
+- Jangan mengedit migrasi yang telah diterapkan; tambahkan migrasi bernomor baru.
 
-## 6. Implementasi saat ini dibanding konsep mendatang
+## 6. Implementasi saat ini vs konsep masa depan
 
-Persistensi yang benar-benar diterapkan ditentukan oleh:
-- `apps/core/migrations/*.sql`
-- `apps/core/internal/modules/*/postgres.go`
-- Layanan domain dan pengujian integrasi di bawah `apps/core/internal/modules` serta `apps/core/internal/integration`
-
-Entitas konseptual atau mendatang pada dokumen ini antara lain lampiran pesan dan tabel terpisah yang dinormalisasi untuk penyedia/model, peristiwa autentikasi, versi kepribadian, aturan perilaku, pengiriman proaktif, atau pengaturan jika belum tersedia dalam migrasi saat ini. Jangan membuatnya hanya karena tercantum di referensi ini.
+Periksa `apps/core/migrations/*.sql`, `apps/core/internal/modules/*/postgres.go`, serta tes domain dan integrasi. Lampiran pesan dan tabel terpisah untuk model/penyedia, peristiwa autentikasi, versi kepribadian, aturan perilaku, pengiriman proaktif, atau pengaturan belum tentu tersedia sebagai tabel fisik. Jangan membuat tabel hanya karena namanya ada di model logis ini.
 
 ## 7. Alur perubahan skema
 
 1. Pastikan pemilik domain dan kebutuhan siklus hidup data.
-2. Periksa migrasi serta implementasi repository yang ada sebelum merancang tabel baru.
-3. Tambahkan pasangan migrasi naik/turun bernomor baru; jangan mengubah migrasi yang sudah diterapkan.
-4. Perbarui repository, service, kontrak API, dan pengujian pemilik domain dalam perubahan yang sama.
-5. Validasi migrasi maju dan rollback pada basis data pengembangan/pengujian terisolasi ketika kredensial tersedia.
-6. Perbarui dokumen ini hanya jika model logis atau batas kepemilikan berubah.
+2. Periksa migrasi serta repositori yang sudah ada.
+3. Tambahkan pasangan migrasi up/down baru; jangan mengubah migrasi yang telah diterapkan.
+4. Perbarui repositori, layanan, kontrak API, dan tes dalam satu perubahan.
+5. Validasi migrasi maju dan rollback terhadap basis data pengujian terisolasi jika kredensial tersedia.
+6. Perbarui dokumen ini jika model logis atau batas kepemilikan berubah.
