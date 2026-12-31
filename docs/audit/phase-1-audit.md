@@ -1,36 +1,43 @@
-# Audit Fondasi Tahap 1 — Arsip Historis
+# Audit Tahap 1 — Penyelarasan Fondasi
 
-**Tanggal laporan awal:** 29 Desember 2026  
-**Branch pada saat laporan awal:** `feature/initial-local-foundation`  
-**Status dokumen:** Historis dan telah digantikan oleh audit integrasi serta [Status Implementasi](../development/implementation-status.md).
+- **Tanggal catatan:** 29 Desember 2026
+- **Repositori saat audit:** `Difarft2/Falana-Ai`
+- **Cabang saat audit:** `feature/initial-local-foundation`
+- **Jenis dokumen:** catatan historis.
 
-## Tujuan laporan
+> **Perhatian:** laporan ini merekam keadaan dan temuan pada tahap awal. Sebagian gap analysis dan rekomendasinya sudah kedaluwarsa setelah fase berikutnya. Jangan gunakan dokumen ini sebagai status terkini; lihat [Status Implementasi](../development/implementation-status.md).
 
-Dokumen ini menyimpan konteks audit awal ketika fondasi Go Core, Python Runtime, Dashboard, dan komunikasi internal mulai dibangun. Laporan ini bukan gambaran akurat dari seluruh kondisi kode saat ini dan tidak boleh digunakan sebagai daftar fitur terkini.
+## 1. Ringkasan keadaan saat audit
 
-## Ringkasan historis
+### Go Core
+Fondasi modular monolith mulai berjalan. Pemeriksaan mencakup konfigurasi, koneksi PostgreSQL (pgxpool dan migrasi), HTTP API Chi, health check, log JSON slog, hash PIN Argon2id, lockout setelah lima kegagalan selama 30 menit, repositori percakapan, setup PIN, dan siklus sesi. Tes Go dilaporkan berhasil pada revisi tersebut.
 
-Pada tahap awal, pekerjaan berfokus pada:
-- Konfigurasi Go Core dan Python Runtime.
-- Kontrak HTTP internal serta autentikasi layanan.
-- Propagasi request ID dan logging terstruktur.
-- Fondasi koneksi basis data dan migrasi.
-- Endpoint kesehatan dan readiness.
-- Fondasi awal Dashboard.
-- Kepribadian adaptif dengan identitas inti tetap serta sistem perilaku companion.
+### Python AI Runtime
+Pekerjaan yang diperiksa meliputi log JSON aplikasi/Uvicorn, redaksi, kebijakan dokumentasi API, middleware autentikasi internal, request ID, model percakapan, kepribadian adaptif dengan identitas inti tetap, dan perilaku pendamping. Catatan tes pada tahap itu memuat masalah pengumpulan tes lama; hasil tersebut tidak boleh disamakan dengan hasil pengujian Runtime yang lebih baru.
 
-Laporan awal mencatat sejumlah pengujian unit, lint, build, dan pemeriksaan dashboard pada lingkungan pengembangan saat itu. Hasil tersebut hanya menggambarkan keadaan pada tanggal laporan dan tidak menjamin bahwa seluruh hasil masih berlaku setelah perubahan berikutnya.
+### Dashboard
+Fondasi Vue/Vite/Tailwind tersedia. Type-check, lint, dan build dilaporkan berhasil pada pemeriksaan tersebut.
 
-## Mengapa laporan ini diarsipkan
+## 2. Area yang ditinjau pada tahap awal
 
-Implementasi telah berkembang jauh setelah tahap pertama. Autentikasi pemilik, percakapan, memori permanen, kebijakan penyedia, tugas latar belakang, audit, dan integrasi Dashboard/Runtime kini berada pada struktur modular yang berbeda dari rancangan awal.
+Audit awal meninjau kelengkapan kontrak Core–Runtime, autentikasi pemilik, CRUD percakapan/pesan, pelacakan tugas AI, memori permanen, identitas/kepribadian, perilaku pendamping, pemicu proaktif, tugas latar belakang, dan skema data.
 
-Beberapa nama file, endpoint, skema, dan status yang tercantum pada laporan awal sudah berubah atau tidak lagi ada. Karena itu, daftar file lama dan tabel kesenjangan awal sengaja tidak dipertahankan sebagai instruksi implementasi.
+Daftar gap pada laporan awal adalah potret saat itu, bukan daftar kekurangan saat ini. Kemampuan yang kemudian diterapkan dijelaskan pada [Status Implementasi](../development/implementation-status.md).
 
-## Rujukan terkini
+## 3. Urutan fondasi yang diperiksa
 
-- [Gambaran arsitektur](../architecture/overview.md)
-- [Batas modul Core](../architecture/core-modules.md)
-- [Status implementasi](../development/implementation-status.md)
-- [Dasar keamanan](../security/security-baseline.md)
-- [Laporan audit integrasi dan keamanan](integration-audit-report.md)
+1. Pengelolaan konfigurasi.
+2. Kontrak API internal Core–Runtime.
+3. Propagasi request ID.
+4. Konsistensi log terstruktur.
+5. Batas kepemilikan akses basis data.
+6. Fondasi versioning API.
+7. Health dan readiness check.
+
+## 4. Hasil validasi historis
+
+Laporan awal mencatat pemeriksaan Go, Python, dan Dashboard pada revisi saat itu. Angka, peringatan, dan kondisi lingkungan hanya berlaku pada tanggal audit. Untuk hasil validasi terakhir yang terdokumentasi, lihat [Status Implementasi](../development/implementation-status.md).
+
+## 5. Cara menggunakan laporan
+
+Gunakan laporan ini untuk memahami urutan keputusan fondasi awal. Jangan menyalin rekomendasi tahap awal ke backlog tanpa membandingkannya dengan kode, tes, migrasi, dan dokumentasi arsitektur saat ini.
