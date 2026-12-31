@@ -47,6 +47,60 @@ func TestCreateRejectsSecretsAndRecordsRevision(t *testing.T) {
 	}
 }
 
+func TestSensitiveMemoryAlwaysUsesRestrictedScope(t *testing.T) {
+	ctx := context.Background()
+	svc, repo, now := newTestService(t)
+
+	created, err := svc.Create(ctx, CreateInput{
+		Content: "Catatan sensitif yang diminta pemilik", Category: "fact",
+		Sensitivity: "sensitive", PermissionScope: "owner_only",
+	})
+	if err != nil {
+		t.Fatalf("create sensitive memory: %v", err)
+	}
+	if created.PermissionScope != "restricted" {
+		t.Fatalf("sensitive memory scope must be restricted, got %q", created.PermissionScope)
+	}
+
+	normal, err := svc.Create(ctx, CreateInput{
+		Content: "Pemilik suka teh melati hangat", Category: "preference",
+	})
+	if err != nil {
+		t.Fatalf("create normal memory: %v", err)
+	}
+	sensitive := "sensitive"
+	ownerOnly := "owner_only"
+	updated, err := svc.Update(ctx, normal.ID, UpdateInput{
+		Sensitivity: &sensitive, PermissionScope: &ownerOnly,
+	})
+	if err != nil {
+		t.Fatalf("update sensitive memory: %v", err)
+	}
+	if updated.PermissionScope != "restricted" {
+		t.Fatalf("update must not downgrade sensitive scope, got %q", updated.PermissionScope)
+	}
+
+	// Simulate a legacy row with an inconsistent scope to verify retrieval
+	// remains safe even before that row is edited.
+	legacy := &Memory{
+		ID: "legacy-sensitive", Content: "Catatan sensitif lama", Category: "fact",
+		Sensitivity: "sensitive", PermissionScope: "owner_only", Status: "active",
+		Importance: 5, Confidence: 1, UpdatedAt: *now,
+	}
+	if err := repo.Create(ctx, legacy, Revision{MemoryID: legacy.ID, Revision: 1}); err != nil {
+		t.Fatalf("insert legacy fixture: %v", err)
+	}
+	found, err := svc.Search(ctx, SearchOptions{Query: "sensitif", Limit: 10, Now: *now})
+	if err != nil {
+		t.Fatalf("normal search: %v", err)
+	}
+	for _, item := range found {
+		if item.ID == created.ID || item.ID == updated.ID || item.ID == legacy.ID {
+			t.Fatalf("sensitive memory leaked into normal retrieval: %+v", item)
+		}
+	}
+}
+
 func TestEvaluateCandidatesPolicy(t *testing.T) {
 	ctx := context.Background()
 	svc, _, _ := newTestService(t)

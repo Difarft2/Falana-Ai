@@ -1,7 +1,5 @@
-# FALA Interfaces
+# Antarmuka FALA
 
-Reserved for future platform adapters (for example, external messaging or platform
-integrations).
+Direktori ini disiapkan untuk adapter platform di masa mendatang, misalnya integrasi pesan eksternal atau platform lain.
 
-No adapter or runtime code exists yet. Adapters must communicate with the core through
-explicit contracts in `packages/contracts`; avoid duplicating domain logic here.
+Saat ini belum ada kode adapter maupun runtime di direktori ini. Adapter wajib berkomunikasi dengan Core melalui kontrak eksplisit di `packages/contracts`; jangan menggandakan logika domain di sini.

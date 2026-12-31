@@ -55,8 +55,17 @@ func (r *MemoryRepository) UpdateFailures(_ context.Context, _ int64, failures i
 	if r.credentials == nil {
 		return ErrNotFound
 	}
-	r.credentials.Failures = failures
-	r.credentials.LockUntil = lockUntil
+	if failures == 0 {
+		r.credentials.Failures = 0
+		r.credentials.LockUntil = nil
+	} else {
+		r.credentials.Failures++
+		if r.credentials.Failures >= r.credentials.MaxFailures {
+			r.credentials.LockUntil = lockUntil
+		} else {
+			r.credentials.LockUntil = nil
+		}
+	}
 	r.credentials.UpdatedAt = time.Now().UTC()
 	return nil
 }
