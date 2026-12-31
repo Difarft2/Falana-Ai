@@ -1,50 +1,70 @@
 # Falana AI (FALA)
 
-**Falana AI** adalah proyek pendamping AI pribadi yang dibangun dengan arsitektur **Modular Monolith**: Go Core sebagai pusat kendali, Python AI Runtime untuk pemrosesan AI dan integrasi model, Vue Dashboard sebagai antarmuka, serta PostgreSQL sebagai basis data utama.
+**Friend First, Assistant Second.**
 
-> **Status proyek:** fondasi inti dan beberapa fitur fase 2–8 sudah tersedia, tetapi proyek **belum siap produksi** dan belum mencakup seluruh visi FALA. Lihat [Status Implementasi](docs/development/implementation-status.md) untuk pemisahan fitur yang sudah ada, celah yang diketahui, dan validasi yang belum dilakukan.
+Falana AI (FALA) adalah proyek AI companion pribadi yang dirancang untuk menjadi teman digital yang konsisten, memahami konteks, mengingat hal penting, dan membantu pemilik dalam aktivitas sehari-hari. FALA bukan sekadar chatbot tanya-jawab. Tujuannya adalah menghadirkan interaksi berkelanjutan melalui identitas, kepribadian, memori, dan perilaku yang dikelola sebagai bagian dari sistem.
 
-## Arsitektur saat ini
+## Apa itu FALA?
 
-- **Go Core (`apps/core`)** — pusat kendali, autentikasi pemilik, otorisasi, kebijakan domain, orkestrasi, pengelolaan tugas, API, dan satu-satunya komponen yang memiliki akses ke PostgreSQL.
-- **Python AI Runtime (`apps/ai-runtime`)** — pemrosesan permintaan AI, pemilihan penyedia/model, percobaan ulang dan fallback terbatas, serta komunikasi internal yang diautentikasi. Runtime tidak mengakses basis data.
-- **Vue Dashboard (`apps/dashboard`)** — antarmuka pemilik yang menggunakan API Core melalui `/api/v1`; bukan sumber aturan bisnis kedua.
-- **PostgreSQL** — penyimpanan persisten yang hanya diakses oleh Core.
+FALA menggunakan model AI yang sudah tersedia melalui penyedia model. Proyek ini **bukan proyek melatih atau melakukan fine-tuning model dari awal**. Fokus pengembangan berada pada lapisan sistem yang mengatur bagaimana model berinteraksi sebagai Fala.
+
+- **Identitas inti:** fondasi karakter Fala yang dijaga tetap konsisten.
+- **Kepribadian adaptif:** pengaturan gaya ekspresi, kehangatan, humor, nada bicara, dan interaksi dalam batas tervalidasi.
+- **Memori permanen:** informasi jangka panjang yang dikelola terpisah dari riwayat percakapan.
+- **Perilaku pendamping:** aturan bagaimana Fala merespons, menjaga kesinambungan, dan menjalankan kemampuan yang diizinkan.
+- **Interaksi proaktif:** inisiatif berdasarkan pemicu dan izin yang jelas, bukan pemantauan tersembunyi.
+- **Kendali pemilik:** autentikasi, izin, kebijakan penyimpanan, dan tugas diatur oleh Go Core.
+
+Kepribadian Fala tidak hanya bergantung pada satu prompt. Identitas, konfigurasi, konteks, memori, dan aturan perilakunya dikelola oleh komponen sistem yang berbeda.
+
+## Tujuan
+
+1. Menjaga identitas dan kepribadian Fala tetap konsisten.
+2. Mempertahankan konteks percakapan dan memori jangka panjang.
+3. Memisahkan riwayat percakapan dari memori permanen.
+4. Menyediakan dashboard untuk pengaturan kepribadian dan perilaku.
+5. Mendukung beberapa penyedia/model AI tanpa mengikat sistem ke satu vendor.
+6. Mengatur interaksi proaktif dengan izin, jam tenang, cooldown, dan batas frekuensi.
+7. Menjadi fondasi integrasi platform komunikasi di masa mendatang.
+
+## Arsitektur
+
+FALA menggunakan **modular monolith** dengan satu Go Core, satu Python AI Runtime, Vue Dashboard, dan PostgreSQL.
 
 ```text
 Pemilik
   |
   v
-Vue Dashboard -- HTTP /api/v1 --> Go Core (pusat kendali Modular Monolith)
-                                      |       |
-                                      |       +---- PostgreSQL
-                                      |
-                                      +---- HTTP internal terautentikasi ----> Python AI Runtime
-                                                                                  |
-                                                                                  +---- Penyedia model AI
+Vue Dashboard -- HTTP /api/v1 --> Go Core
+                                  |-- autentikasi dan otorisasi
+                                  |-- kebijakan domain dan orkestrasi
+                                  |-- percakapan, memori, kepribadian, perilaku
+                                  |-- tugas latar belakang dan audit
+                                  |
+                                  +-- PostgreSQL (akses hanya oleh Core)
+                                  |
+                                  +-- HTTP internal terautentikasi --> Python AI Runtime
+                                                                         |-- pemrosesan konteks
+                                                                         |-- perutean penyedia/model
+                                                                         |-- inferensi dan normalisasi
+                                                                         |-- usulan kandidat memori
+                                                                         +-- Penyedia model AI
 ```
 
-## Kemampuan yang sudah tersedia
+| Komponen | Teknologi | Tanggung jawab |
+|---|---|---|
+| Core | Go, Chi, pgx, golang-migrate | Pusat kendali, aturan bisnis, autentikasi, orkestrasi, akses basis data |
+| AI Runtime | Python, FastAPI, Uvicorn, uv | Pemrosesan AI dan integrasi penyedia/model |
+| Dashboard | Vue 3, Vite, TypeScript, Tailwind CSS 4 | Antarmuka pemilik |
+| Penyimpanan | PostgreSQL | Data persisten; hanya Core yang mengaksesnya |
 
-- Autentikasi pemilik menggunakan PIN Argon2id, pembatasan percobaan login, masa berlaku PIN, dan sesi berbasis basis data.
-- Percakapan dan pesan dengan penyimpanan persisten melalui Core.
-- Mesin memori permanen terpisah dari riwayat percakapan, termasuk revisi, relasi, deduplikasi, masa kedaluwarsa, klasifikasi sensitivitas, dan persetujuan pemilik.
-- Fondasi identitas inti Fala yang tetap, profil kepribadian adaptif berversi, serta profil perilaku, jam tenang, jeda interaksi, batas frekuensi, dan evaluasi pemicu proaktif.
-- Kebijakan penyedia/model AI dengan validasi konfigurasi, pemilihan rute, percobaan ulang, fallback, dan pencatatan percobaan.
-- Antrean tugas latar belakang persisten dengan handler terdaftar, percobaan ulang, permintaan pembatalan, dan batas waktu eksekusi.
-- Dashboard untuk autentikasi, percakapan, memori, kepribadian, perilaku, penyedia, tugas, serta status dan audit sistem.
+Runtime tidak terhubung langsung ke PostgreSQL. Dashboard juga tidak mengakses basis data atau melewati kebijakan Core.
 
-## Batasan yang diketahui
+## Kemampuan yang telah diterapkan
 
-Fitur berikut **belum dianggap selesai** hanya karena fondasinya sudah tersedia:
+Fondasi dan kemampuan inti yang sudah tersedia meliputi autentikasi PIN satu pemilik, sesi, komunikasi internal Core–Runtime, pengelolaan percakapan, orkestrasi penyedia/model, memori permanen dengan persetujuan dan revisi, identitas inti dan profil kepribadian adaptif, profil perilaku pendamping, pemicu proaktif terbatas, antrean tugas latar belakang, dashboard pengelolaan, serta log terstruktur dengan redaksi data sensitif.
 
-- Belum ada pengiriman pesan proaktif keluar atau penjadwal berkala yang mengantrekan pemeriksaan secara otomatis.
-- Belum ada adapter WhatsApp, Telegram, atau Discord.
-- Belum ada pengelola agen, sub-agen, graf izin agen, registri skill/plugin, maupun adapter agen eksternal seperti OpenCode.
-- Belum ada alur unggah dan pemrosesan lampiran untuk gambar, dokumen, dan media lainnya.
-- Pengujian browser end-to-end Dashboard belum dibuktikan.
-- Pengujian integrasi PostgreSQL langsung dan panggilan langsung ke penyedia model eksternal masih memerlukan konfigurasi operator.
-- Otomasi deployment dan alur CI belum tersedia.
+Status validasi, termasuk bagian yang belum diuji langsung, dijelaskan dalam [Status Implementasi](docs/development/implementation-status.md).
 
 ## Struktur repositori
 
@@ -52,58 +72,55 @@ Fitur berikut **belum dianggap selesai** hanya karena fondasinya sudah tersedia:
 .
 ├── AGENTS.md
 ├── apps/
-│   ├── core/          # Go Core, kebijakan, API, dan akses PostgreSQL
-│   ├── ai-runtime/    # Python FastAPI untuk pemrosesan AI
-│   ├── dashboard/    # Vue 3 + Vite + TypeScript + Tailwind CSS
-│   └── interfaces/   # Rencana adapter platform; belum diimplementasikan
+│   ├── core/           # Go Core dan PostgreSQL
+│   ├── ai-runtime/     # Python FastAPI dan integrasi AI
+│   ├── dashboard/      # Vue Dashboard
+│   └── interfaces/     # Ruang adaptor platform masa depan
 ├── packages/
-│   ├── contracts/    # Kontrak bersama; dokumentasi/fondasi
-│   └── shared/       # Utilitas bersama; dokumentasi/fondasi
-├── infrastructure/  # Catatan infrastruktur dan konfigurasi mendatang
-└── docs/             # Arsitektur, keputusan, pengembangan, keamanan, dan audit
+│   ├── contracts/      # Kontrak bersama jika diperlukan
+│   └── shared/         # Utilitas bersama jika diperlukan
+├── infrastructure/     # Catatan infrastruktur/deployment
+└── docs/
+    ├── architecture/   # Arsitektur, Stage 3, Stage 4
+    ├── decisions/      # Keputusan arsitektur
+    ├── development/    # Panduan dan status implementasi
+    ├── security/       # Kebijakan keamanan
+    └── audit/          # Laporan pemeriksaan
 ```
-
-## Teknologi utama
-
-| Area | Teknologi |
-|---|---|
-| Core | Go, Chi, pgx, golang-migrate, `log/slog` |
-| AI Runtime | Python, FastAPI, Uvicorn, `httpx`, pydantic-settings, `uv` |
-| Dashboard | Vue 3, Vite, TypeScript, Tailwind CSS 4, Reka UI, pnpm |
-| Basis data | PostgreSQL |
-
-Versi terperinci mengikuti berkas toolchain dan lockfile yang tersimpan di repositori.
 
 ## Menjalankan secara lokal
 
-Jalankan AI Runtime terlebih dahulu:
+Prasyarat mengikuti toolchain dan lockfile repositori: Go sesuai `apps/core/go.mod`, Python 3.14 + `uv`, Node.js 22 LTS + pnpm, dan PostgreSQL native yang sudah disiapkan pengembang. Repositori tidak membuat klaster PostgreSQL baru dan tidak mewajibkan Docker.
 
+**1. AI Runtime**
 ```bash
 cd apps/ai-runtime
 uv sync
+# Atur FALA_INTERNAL_SERVICE_TOKEN pada konfigurasi lokal.
 uv run fala-ai-runtime
 ```
 
-Jalankan Go Core setelah konfigurasi lingkungan disiapkan:
-
+**2. Go Core** (terminal baru)
 ```bash
 cd apps/core
+cp .env.example .env
+# Edit .env, kemudian ekspor variabel:
+set -a && . ./.env && set +a
+go run ./cmd/fala-migrate
 go run ./cmd/fala-core
 ```
 
-Jalankan Dashboard dari direktori utama repositori:
+Jalankan migrasi hanya setelah URL basis data lokal diperiksa. Core tidak memuat `.env` secara otomatis.
 
+**3. Dashboard** (terminal baru, dari root repositori)
 ```bash
 pnpm install
 pnpm dev:dashboard
-pnpm build:dashboard
 ```
 
-Petunjuk lengkap, konfigurasi PostgreSQL, variabel lingkungan, dan langkah validasi tersedia di [Panduan Pengembangan Lokal](docs/development/setup.md). Core membaca variabel dari lingkungan proses dan tidak memuat berkas `.env` secara otomatis. Jangan pernah mengunggah kredensial atau berkas `.env` asli ke repositori.
+Vite meneruskan `/api` ke Core pada `127.0.0.1:8080`. Panduan lengkap ada di [Panduan Pengembangan Lokal](docs/development/setup.md).
 
 ## Validasi
-
-Perintah validasi utama:
 
 ```bash
 # Dashboard
@@ -111,49 +128,37 @@ pnpm --dir apps/dashboard type-check
 pnpm --dir apps/dashboard lint
 pnpm --dir apps/dashboard build
 
-# Go Core
-cd apps/core
-gofmt -l .
-go vet ./...
-go test ./...
-go build ./...
+# Go
+cd apps/core && gofmt -l . && go vet ./... && go test ./... && go build ./...
 
-# AI Runtime
-cd apps/ai-runtime
-uv run pytest
-uv run ruff check .
-uv lock --check
+# Python
+cd apps/ai-runtime && uv run pytest && uv run ruff check . && uv lock --check
 ```
 
-Pengujian integrasi PostgreSQL menggunakan tag `integration` dan `FALA_TEST_DATABASE_URL`; pengujian akan dilewati jika basis data pengujian tidak dikonfigurasi. Pengujian E2E Core–Runtime yang tersedia menjalankan proses Python Runtime sungguhan, tetapi menggunakan repositori Core dalam memori. Karena itu, pengujian tersebut bukan bukti integrasi PostgreSQL langsung atau pengujian browser Dashboard.
+Tes integrasi PostgreSQL dan uji live penyedia model membutuhkan kredensial operator. Tes yang dilewati bukan bukti verifikasi live berhasil.
 
 ## Dokumentasi
 
 - [Indeks dokumentasi](docs/README.md)
 - [Gambaran arsitektur](docs/architecture/overview.md)
 - [Batas modul Core](docs/architecture/core-modules.md)
-- [Kontrak sistem, API, dan perilaku — Tahap 3](docs/architecture/STAGE-3-SYSTEM-API-BEHAVIORAL-CONTRACTS.md)
-- [Arsitektur domain dan data — Tahap 4](docs/architecture/STAGE-4-DOMAIN-DATA-ARCHITECTURE.md)
+- [Stage 3 — Kontrak sistem, API, dan perilaku](docs/architecture/STAGE-3-SYSTEM-API-BEHAVIORAL-CONTRACTS.md)
+- [Stage 4 — Arsitektur domain dan data](docs/architecture/STAGE-4-DOMAIN-DATA-ARCHITECTURE.md)
 - [Status implementasi](docs/development/implementation-status.md)
-- [Keputusan arsitektur (ADR)](docs/decisions/)
-- [Panduan pengembangan lokal](docs/development/setup.md)
-- [Integrasi templat Dashboard](docs/development/dashboard.md)
-- [Dasar keamanan](docs/security/security-baseline.md)
-- [Kebijakan keamanan](SECURITY.md)
+- [Panduan setup lokal](docs/development/setup.md)
+- [Integrasi dashboard](docs/development/dashboard.md)
+- [Baseline keamanan](docs/security/security-baseline.md)
+- [Keputusan arsitektur](docs/decisions/)
+- [Laporan audit](docs/audit/)
 
-## Alur branch dan rilis
+## Batasan yang diketahui
 
-Perubahan dikembangkan melalui branch singkat dan Pull Request yang ditinjau:
+Adaptor WhatsApp/Telegram/Discord, deployment produksi, reverse proxy publik, dan CI/CD belum termasuk implementasi saat ini. PostgreSQL langsung dan penyedia LLM eksternal masih memerlukan verifikasi dengan kredensial operator. Kesiapan produksi tidak dapat disimpulkan hanya dari build dan unit test.
 
-```text
-feature/* -> develop -> staging -> main
-```
+## Alur cabang
 
-- `develop`: integrasi pengembangan harian.
-- `staging`: validasi kandidat rilis.
-- `main`: riwayat rilis produksi.
-- Jangan melakukan push langsung ke branch utama tersebut; gunakan Pull Request.
+`feature/*` atau `docs/*` → `develop` → `staging` → `main`. Gunakan pull request; jangan push langsung ke cabang bersama.
 
 ## Keamanan
 
-Baca [SECURITY.md](SECURITY.md). Jangan pernah melakukan commit terhadap kata sandi, kunci API, token akses, hash PIN, data pribadi, atau berkas lingkungan asli.
+Jangan commit kata sandi, PIN/hash PIN, token, kunci API, kredensial basis data, berkas `.env` asli, atau data pribadi. Baca [Kebijakan Keamanan](SECURITY.md).
